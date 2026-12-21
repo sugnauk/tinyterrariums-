@@ -185,7 +185,7 @@ const {PNG}=require('pngjs');
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tiny-terrariums-v3')).archive.length===1);
   await page.tap('#shelf');await tap('Archive');
   await page.waitForSelector('#archivePanel[open]');
-  if(!await page.getByText('Little Meadow',{exact:true}).isVisible())throw Error('Sold jar archive missing');
+  if(!await page.locator('#archiveList').getByText('Little Meadow',{exact:true}).isVisible())throw Error('Sold jar archive missing');
   const ad=await read();if(!ad.archive[0].photo||!ad.jars[0].vacant)throw Error('Missing archive photograph or sale did not clear');
   await page.screenshot({path:'archive.png'});await tap('Close archive');
   if(errors.length)throw Error(errors.join('\n'));
