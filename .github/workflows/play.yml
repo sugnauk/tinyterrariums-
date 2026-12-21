@@ -1,0 +1,51 @@
+name: Tiny Terrariums playtest
+on:
+  push:
+    branches: [main]
+    paths: ["**.gd", "*.godot", "*.tscn", "*.cfg", "*.gdshader", "*.html"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: playtest
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.8 and single-threaded web template
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable
+          curl -fsSL --retry 3 "${base}_linux.x86_64.zip" -o /tmp/editor.zip
+          unzip /tmp/editor.zip -d /tmp
+          sudo install /tmp/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL --retry 3 "${base}_export_templates.tpz" -o /tmp/templates.zip
+          unzip -j /tmp/templates.zip templates/web_nothreads_release.zip -d ~/.local/share/godot/export_templates/4.8.stable
+      - name: Export
+        run: |
+          mkdir -p build
+          godot --headless --import
+          godot --headless --export-release Web build/index.html
+          test -s build/index.wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tiny-terrariums-web
+          path: build/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/deploy-pages@v4
+        id: deploy
