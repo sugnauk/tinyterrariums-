@@ -10,3 +10,5 @@ Godot 4.8 GL Compatibility, single-threaded WebAssembly export, low-resolution 3
 - `commerce.gd` owns stage kits, prices, stock categories, condition-based commission timers and sale appraisal. Mutating transactions go through jar commands and persist stock, contracts, reputation and sold archive.
 
 - `architecture.gd` defines size/footprint sampling and structural health from current material occupancy. Preview objects do not spend stock; lower validates foundation and records rotation, health and support height. Static batches transform detailed models to miniature scale.
+
+- `climate.gd` owns profiles, automatic weather, configurable light cycle and bounded physical water/snow/ice phase changes; ecology uses the selected temperature/humidity targets.

@@ -46,6 +46,7 @@ var weather=0
 var dirty=false
 
 var drops=Node3D.new()
+const Climate=preload("res://climate.gd")
 const Architecture=preload("res://architecture.gd")
 var building_preview=Node3D.new()
 var pending_build={}
@@ -211,6 +212,7 @@ func _ready():
 	for k in jars.size():
 		Workshop.ensure(jars[k],k)
 		Eco.ensure(jars[k])
+		Climate.ensure(jars[k])
 		tier=maxi(tier,int(jars[k].stage)) if jars[k].unlocked and not legacy_access else tier
 	if stock.is_empty():
 		for st in range(0,mini(4,tier)+1):Commerce.grant(stock,st)
@@ -278,8 +280,9 @@ func open_jar(s):
 	if not jar.has("springs"):jar.springs=[]
 	load_sim()
 	Eco.ensure(jar)
+	Climate.ensure(jar)
 	inspect_data={}
-	weather=int(jar.get("weather",0))
+	weather=Climate.weather(jar)
 	previous.clear()
 	redo.clear()
 	clear_drops()
@@ -290,6 +293,7 @@ func open_jar(s):
 	zoom=1.
 	camera()
 	settle_offline(true)
+	load_sim()
 	if slot==0 and not completed and Workshop.maturity(jar)>0:
 		completed=true
 		gold+=5
@@ -306,7 +310,8 @@ func settle_offline(include_active=false):
 		if not j.items.is_empty():
 			while elapsed>0.:
 				var dt=minf(elapsed,1800.)
-				Eco.step(j,dt,int(j.season),int(j.get("weather",0)),1.,true)
+				Eco.step(j,dt,int(j.season),Climate.weather(j),1.,true)
+				if dt>=60. and (legacy_access or tier>=4):Climate.offline(j,dt)
 				gold+=Workshop.accrue(j,dt)
 				if not contract.is_empty() and int(contract.jar)==jars.find(j):Commerce.advance(contract,j,dt)
 				elapsed-=dt
@@ -351,6 +356,7 @@ func finish_sale(photo:String):
 	Eco.ensure(jar)
 	jar.name=original_name
 	jar.season=old_season
+	Climate.ensure(jar)
 	jar.stage=old_stage
 	jar.unlocked=true
 	jar.vacant=true
@@ -454,7 +460,7 @@ func tree(p,s,kind):
 			if pine:d.y+=.24-.36*r
 			var f=rng.randf_range(.084,.225)*s
 			var tone=clampi(floori(1.6+d.y*5-d.x+randf2()*1.55),0,4)
-			shape(p+(center+d)*s,Vector3(f,(.045+.075*rng.randf())*s,f*.86),"e5f4ff" if int(jar.season)==3 and tone>=3 else pal[tone],0,Vector3(.16*randf2(),.78,.18*randf2()))
+			shape(p+(center+d)*s,Vector3(f,(.045+.075*rng.randf())*s,f*.86),"e5f4ff" if int(jar.season)==3 and jar.climate.cover>.06 and tone>=3 else pal[tone],0,Vector3(.16*randf2(),.78,.18*randf2()))
 func herb(p,s,kind,flowering=true):
 	var ix=PLANTS.find(kind)
 	if kind=="Grass":
@@ -587,7 +593,7 @@ func home(p,kind):
 			for side in [-1,1]:
 				shape(p+Vector3(side*width,y,.0),Vector3(.23,.17,1.81),"38243a")
 				for b in 10:
-					var c=roof.lightened(.24*rng.randf()) if int(jar.season)!=3 else Color("ccedff")
+					var c=roof.lightened(.24*rng.randf()) if int(jar.season)!=3 or jar.climate.cover<.04 else Color("ccedff")
 					shape(p+Vector3(side*width,y+.07,b*.173-.77),Vector3(.24,.101,.161),c)
 				shape(p+Vector3(side*width,y+.041,.92),Vector3(.2,.125,.053),"744037")
 				shape(p+Vector3(side*width,y+.09,.951),Vector3(.144,.037,.015),"e8a05d")
@@ -862,7 +868,7 @@ func sync_ui():
 		goal_cache=Workshop.goals(jar,slot)
 		goal_clock=time
 	var goals=goal_cache
-	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health),j.name,j.exhibited,Workshop.hourly(j),int(j.stage),bool(j.get("vacant",false)),bool(j.get("ever_exhibited",j.exhibited))]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES,discoveries,tier,legacy_access,goals,jar.name,jar.exhibited,Workshop.COSTS,Workshop.hourly(jar),stock,Commerce.CONTRACTS,contract,fulfilled,reputation,archive.size(),Commerce.sale_price(jar),bool(jar.get("vacant",false)),pricebook,pending_build]
+	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health),j.name,j.exhibited,Workshop.hourly(j),int(j.stage),bool(j.get("vacant",false)),bool(j.get("ever_exhibited",j.exhibited))]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES,discoveries,tier,legacy_access,goals,jar.name,jar.exhibited,Workshop.COSTS,Workshop.hourly(jar),stock,Commerce.CONTRACTS,contract,fulfilled,reputation,archive.size(),Commerce.sale_price(jar),bool(jar.get("vacant",false)),pricebook,pending_build,jar.climate,Climate.NAMES]
 	JavaScriptBridge.get_interface("window").hud(JSON.stringify(info))
 func command(args):
 	var cmd=str(args[0])
@@ -900,6 +906,22 @@ func command(args):
 			tier=maxi(tier,int(jars[s].stage))
 			Commerce.grant(stock,tier)
 		open_jar(s)
+	elif cmd in ["Climate profile","Climate heat","Climate humidity","Climate cycle","Climate weather"]:
+		if not legacy_access and tier<4:notify("Unlock the winter garden to install incubators")
+		else:
+			Climate.ensure(jar)
+			match cmd:
+				"Climate profile":Climate.set_profile(jar,int(args[1]))
+				"Climate heat":jar.climate.target=clampf(float(jar.climate.target)+float(args[1]),-6.,35.)
+				"Climate humidity":jar.climate.humidity=clampf(float(jar.climate.humidity)+float(args[1]),20.,95.)
+				"Climate cycle":jar.climate.cycle=int(args[1])
+				"Climate weather":
+					var value=int(args[1])
+					jar.climate.automatic=value==3
+					if value<3:jar.climate.weather=value
+			weather=Climate.weather(jar)
+			dirty=true
+			notify("Incubator environment updated")
 	elif cmd=="Rotate build":
 		if not pending_build.is_empty():prepare_build(int(pending_build.cell),str(pending_build.kind),(int(pending_build.turn)+1)%4)
 	elif cmd=="Lower build":lower_build()
@@ -1058,6 +1080,7 @@ func command(args):
 		jar.unlocked=true
 		jar.name=old_name
 		jar.season=old_season
+		Climate.ensure(jar)
 		jar.exhibit_reward=rewarded
 		jar.ever_exhibited=ever
 		Eco.ensure(jar)
@@ -1076,7 +1099,10 @@ func command(args):
 		notify("Misted the soil")
 	elif cmd=="Sky":
 		if tier<4 and not legacy_access:notify("Seasonal weather unlocks with the winter garden")
-		else:weather=(weather+1)%3
+		else:
+			jar.climate.automatic=false
+			jar.climate.weather=(weather+1)%3
+			weather=Climate.weather(jar)
 	elif cmd=="View" or cmd in MATERIAL_TO_ID or cmd in TOOLS or cmd in ROCKS or cmd in HOMES or cmd in ANIMALS or flora(cmd) or cmd in ["Inspect","Prune","Feed","Harvest"]:
 		if jar.get("vacant",false) and cmd!="View":notify("Buy a replacement jar from the shelf")
 		elif permitted(cmd):mode=cmd;view()
@@ -1100,6 +1126,7 @@ func restore(state):
 	jar.ever_exhibited=ever
 	jar.credit=credit
 	Eco.ensure(jar)
+	Climate.ensure(jar)
 	inspect_data={}
 	supply=state[1]
 	if state.size()>2:stock=state[2]
@@ -1249,10 +1276,10 @@ func apply_tool():
 				if m==0:continue
 				if mode=="Drain" and m!=Sim.WATER:continue
 				if mode in ["Dig","Spoon","Drain"]:
-					if m>=10:
+					if m in range(10,18):
 						if mode=="Dig":sim.remove_rock(j)
 						continue
-					if sim.dig(j):supply[m]+=1
+					if sim.dig(j) and m<supply.size():supply[m]+=1
 					if mode=="Dig":jar.items=jar.items.filter(func(a):return int(a[1])!=j)
 				elif mode=="Rake" and m<10:
 					for k in sim.horizontal(j):
@@ -1340,6 +1367,11 @@ func circulate():
 			if sim.add(int(source),sim.tops[int(source)]+2,Sim.WATER):sim.dig(best)
 func ecology():
 	if jar.get("vacant",false):return
+	if legacy_access or tier>=4:
+		weather=Climate.weather(jar)
+		if Climate.physical(sim,jar,1.)>0:
+			flush_sim()
+			dirty=true
 	var result=evaluate_ecology(1.,boost_rate if boost>0 and slot==boost_slot else 1.)
 	if int(jar.age)%30==0:
 		var babies=Wild.breed(jar,sim)
@@ -1553,8 +1585,8 @@ func _process(dt):
 		if dirty:rebuild()
 		particles()
 		room.clock=time
-		room.night=.5-.5*cos(time*.0052)
-		RenderingServer.global_shader_parameter_set("daylight",1.-room.night)
+		room.night=Climate.night(jar,time) if tier>=4 or legacy_access else .5-.5*cos(time*.0052)
+		RenderingServer.global_shader_parameter_set("daylight",1.-room.night*.75)
 		room.queue_redraw()
 		sync_ui()
 func particles():

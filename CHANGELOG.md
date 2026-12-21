@@ -32,3 +32,8 @@ Empty first jar, slower growth, 46 selectable models and revamped glass/wooden l
 - Smaller detailed timber houses with individual wall texture and stone details; bridge, dock, lantern and campfire.
 - Crane preview, rotate, lower onto a suitable actual foundation, and diagnose unstable structures. Unsupported buildings eventually collapse.
 - Replace cubic smoke with projected pixel particle wisps and embers.
+
+## Seasonal incubators
+- Autumn, spring, summer, winter, tropical and desert presets with programmable heat, humidity, weather and light cycle.
+- Actual snow and ice material cells; water freezes and thaws with conserved material quantities. Rain introduces physical droplets while weather is active.
+- Snow-tolerant roots recognize underlying substrate; selected winter plants become dormant rather than dying solely from cold.

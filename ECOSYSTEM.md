@@ -6,3 +6,5 @@ Species definitions now describe germination, total maturity, preferred moisture
 
 ## Wildlife
 Aquatic navigation traverses adjacent occupied water cells in 3D; separate ponds remain isolated. Animals maintain persistent IDs across geometry rebuilds. Koi have varied markings and oscillating tails; insects use separate animated wing pivots and seek flowering plants. Fish approach dropped food and consume it only nearby. Land animals use supported surface routes. Healthy mature fed fish sharing a sufficiently large connected pond can breed once per day, with visible juvenile size progression. Species and offspring are recorded in the persistent field journal.
+
+Climate presets carry target temperature and humidity, optional automatic weather and configurable daylight cycle. Winter plants can enter dormancy; ice reduces aquarium oxygen. Snow is an external precipitation source and melts into equivalent water cells. Inactive jars coarsely transform stored top layers; active jars use real cell conversions and normal settling. Physical snow cover influences seasonal plant and roof shading.

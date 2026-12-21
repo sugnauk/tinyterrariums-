@@ -17,3 +17,5 @@
 - Sale archive currently capped at 30 photographs to protect browser storage. Preview photographs are cached separately from save exports; sale photos are in the save. Commission offline hold time uses the end-of-coarse-step health sample. Workshop expansion is currently shelf UI capacity rather than a fully modelled walkable room.
 
 - Architectural support samples the physical substrate footprint, but buildings are not fully rigid-body voxel collision shapes. Collapse produces a ruin visual rather than a simulated collection of loose wooden pieces. Underwater pilings use actual substrate height; bridge/dock load mechanics are simplified.
+
+- The incubator is a simplified climate-control model, not thermodynamics; ice is discrete surface cells, not a rigid sheet with fracture or real density. Off-screen snow and thaw are coarse approximations. Roof snow is based on overall physical snow cover, not deposited at each roof vertex.

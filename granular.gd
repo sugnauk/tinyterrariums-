@@ -5,11 +5,13 @@ const H=64
 const PLANE=N*N
 const SIZE=PLANE*H
 const CHUNK=8
-const MATERIALS=[".","s","r","d","w","c","m","o","a","p","1","2","3","4","5","6","7","8"]
-const NAMES=["Air","Sand","Gravel","Soil","Water","Clay","Mud","Compost","Coarse sand","Charcoal","Pebbles","Basalt","Jade","Sandstone","Amethyst","Aquamarine","Quartz","Cairn"]
-const COLORS=["000000","d9b16c","7c7776","805238","328b9a","a96b54","62493b","54372b","c19b6d","30363d","92878c","425062","709361","edb286","ab7ddd","6be0da","d9d8e0","6c79a3"]
-const REPOSE=[0,1,2,3,0,6,1,3,2,3,99,99,99,99,99,99,99,99]
+const MATERIALS=[".","s","r","d","w","c","m","o","a","p","1","2","3","4","5","6","7","8","n","i"]
+const NAMES=["Air","Sand","Gravel","Soil","Water","Clay","Mud","Compost","Coarse sand","Charcoal","Pebbles","Basalt","Jade","Sandstone","Amethyst","Aquamarine","Quartz","Cairn","Snow","Ice"]
+const COLORS=["000000","d9b16c","7c7776","805238","328b9a","a96b54","62493b","54372b","c19b6d","30363d","92878c","425062","709361","edb286","ab7ddd","6be0da","d9d8e0","6c79a3","e8f3fa","acd4df"]
+const REPOSE=[0,1,2,3,0,6,1,3,2,3,99,99,99,99,99,99,99,99,2,99]
 const WATER=4
+const SNOW=18
+const ICE=19
 var grid=PackedByteArray()
 var bounds=PackedByteArray()
 var tops=PackedInt32Array()
@@ -154,7 +156,7 @@ func tick(budget:int=4500)->int:
 		var p=col(i)
 		var below=i-PLANE
 		if level>0:
-			if grid[below]==0 or (m!=WATER and grid[below]==WATER):
+			if grid[below]==0 or (m not in [WATER,SNOW,ICE] and grid[below]==WATER):
 				var dest=below
 				# Two empty vertical cells per step during free fall.
 				if level>1 and grid[below]==0 and grid[below-PLANE]==0:dest=below-PLANE
@@ -191,7 +193,7 @@ func tick(budget:int=4500)->int:
 					wake(i)
 					moved+=1
 					break
-			elif level>0 and grid[j] in [0,WATER] and grid[j-PLANE] in [0,WATER]:
+			elif m!=ICE and level>0 and grid[j] in [0,WATER] and grid[j-PLANE] in [0,WATER]:
 				var free=0
 				var h=level
 				while h>0 and grid[np+(h-1)*PLANE] in [0,WATER]:
@@ -233,7 +235,7 @@ func load_rocks(data:Array):
 		var group=[]
 		for point in entry:
 			var i=int(point)
-			if valid(i) and grid[i]>=10:group.append(i)
+			if valid(i) and grid[i] in range(10,18):group.append(i)
 		if group.size():register(group)
 func register(group:Array):
 	var id=rocks.size()

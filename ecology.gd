@@ -15,7 +15,7 @@ const SPECIES={
 const FISH=["Koi","Goldfish","Tetra","Guppy"]
 const INSECTS=["Bee","Butterfly","Ladybird"]
 const LAND=["Rabbit","Fox","Frog","Snail","Turtle"]
-const CLIMATES=[20.,20.,26.,9.]
+const CLIMATES=[20.,20.,26.,9.,28.,32.]
 static func duration(n:String)->float:return float(SPECIES.get(n,[0,3600])[1])
 static func germination(n:String)->float:return float(SPECIES[n][0])/duration(n)
 static func ensure(j:Dictionary):
@@ -29,7 +29,8 @@ static func ensure(j:Dictionary):
 				if not d.has(key):d[key]={"health":100.,"roots":[],"issue":"","age":0.,"hunger":80.,"offspring":0.}[key]
 static func living(n:String)->bool:return SPECIES.has(n) or n in FISH or n in INSECTS or n in LAND
 static func root_ok(n:String,stack:String)->bool:
-	if n=="Lily":return stack.ends_with("w")
+	while stack.ends_with("n"):stack=stack.left(-1)
+	if n=="Lily":return stack.ends_with("w") or stack.ends_with("wi")
 	if n in ["Aloe","Cactus","Lavender"]:return not stack.is_empty() and stack[-1] in ["s","a","d","o"]
 	if n=="Reeds":return not stack.is_empty() and stack[-1] in ["w","d","m","o"]
 	if n=="Moss":return not stack.is_empty() and stack[-1] in ["d","m","o","r","1","2","3","4","5","6","7","8"]
@@ -46,6 +47,7 @@ static func nearby(p:int,r:int)->Array:
 	return out
 static func water_depth(stack:String)->int:
 	var depth=0
+	while stack.ends_with("i"):stack=stack.left(-1)
 	for y in range(stack.length()-1,-1,-1):
 		if stack[y]!="w":break
 		depth+=1
@@ -114,11 +116,13 @@ static func step(j:Dictionary,seconds:float,season:int,weather:int,boost:float=1
 	var env:Dictionary=j.env
 	var layers:Array=j.layers
 	var water=0
+	var ice=0
 	var gravel=0
 	var soil=0
 	var compost=0
 	for s in layers:
 		water+=s.count("w")
+		ice+=s.count("i")
 		gravel+=s.count("r")+s.count("p")
 		soil+=s.count("d")+s.count("m")+s.count("o")
 		compost+=s.count("o")
@@ -131,19 +135,20 @@ static func step(j:Dictionary,seconds:float,season:int,weather:int,boost:float=1
 		if a[0] in FISH:fish+=1
 		if SPECIES.has(a[0]):plants+=1
 	var drain=clampf(gravel*100./maxi(1,soil+gravel),0,100)
-	var temp=CLIMATES[season%4]+(3. if env.light>85 else -2. if env.light<30 else 0.)
-	if weather==2:temp-=5.
+	var temp=float(j.get("climate",{}).get("target",CLIMATES[season%6]))+(3. if env.light>85 else -2. if env.light<30 else 0.)
+	if weather==2:temp-=1.
 	if weather==1:temp-=2.
-	env.temperature=move_toward(float(env.temperature),temp,seconds*.025)
+	env.temperature=move_toward(float(env.temperature),temp,seconds*.09)
 	env.drainage=drain
-	env.humidity=clampf(24.+j.wet*.65+minf(25.,water*.03)+(12. if weather==1 else 0.),0.,100.)
-	var evaporation=(.00015+float(env.temperature)*.000012+env.light*.000003)*(1.-env.humidity*.007)
+	var target_humidity=float(j.get("climate",{}).get("humidity",24.+j.wet*.65))
+	env.humidity=move_toward(float(env.humidity),clampf(target_humidity+minf(18.,water*.02)+(10. if weather==1 else 0.),0.,100.),seconds*.12)
+	var evaporation=(.00015+maxf(0.,float(env.temperature))*.000012+env.light*.000003)*(1.-env.humidity*.007)
 	# Mist and rain are moisture stores, not invented water cells.
 	j.wet=clampf(float(j.wet)+seconds*((.024 if weather==1 else 0.)-evaporation+minf(.006,water*.000012)),0,100)
 	env.fertility=clampf(55.+compost*.07-plants*.9,15.,100.)
 	env.waste=clampf(float(env.waste)+seconds*(fish*.004-(.012+plants*.002 if water>0 else .02)),0,100)
 	var capacity=maxf(1.,water/65.)
-	env.oxygen=clampf(100.-fish/capacity*27.-env.waste*.6+minf(15.,plants*2.)+minf(15.,j.get("springs",[]).size()*8.),0,100)
+	env.oxygen=clampf(100.-fish/capacity*27.-env.waste*.6-minf(35.,float(ice)*.04)+minf(15.,plants*2.)+minf(15.,j.get("springs",[]).size()*8.),0,100)
 	env.quality=clampf(100.-env.waste*.8-maxf(0.,fish/capacity-1.)*18.,0,100)
 	var issues=[]
 	var total=0.
@@ -170,7 +175,8 @@ static func step(j:Dictionary,seconds:float,season:int,weather:int,boost:float=1
 			var spec:Array=SPECIES[n]
 			d.roots=roots(a,layers)
 			var diff=absf(float(local.moisture)-float(spec[2]))
-			var td=absf(float(env.temperature)-float(spec[3]))
+			var dormant=season==3 and n in ["Pine","Maple","Cherry","Oak","Ginkgo","Moss","Grass"] and env.temperature<8.
+			var td=0. if dormant and env.temperature>=-7. else absf(float(env.temperature)-float(spec[3]))
 			var competitors=0
 			for b in j.items:
 				if b==a or not SPECIES.has(b[0]) or b[3].health<=0:continue
@@ -187,6 +193,7 @@ static func step(j:Dictionary,seconds:float,season:int,weather:int,boost:float=1
 			quality=clampf(1.-diff*.006-td*.012-maxf(0.,competitors-1)*.07,.25,1.)
 			quality*=clampf(float(env.light)/65.,.35,1.15)
 			quality*=clampf(float(env.fertility)/65.,.35,1.15)
+			if dormant:quality*=.18
 			if problem.is_empty():
 				var old=float(a[2])
 				a[2]=minf(1.,old+seconds*boost*quality/duration(n))

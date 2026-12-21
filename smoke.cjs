@@ -130,6 +130,8 @@ const {PNG}=require('pngjs');
   await reloaded;
   await page.waitForSelector('#load',{state:'hidden',timeout:60000});
   await page.waitForFunction(()=>document.querySelector('h1').textContent==='Still Water');
+  // Install fixtures at document initialization. Writing storage before navigation races the outgoing game's autosave.
+  await page.addInitScript(()=>{const f=sessionStorage.getItem('terrarium-test-fixture');if(f){localStorage.setItem('tiny-terrariums-v3',f);sessionStorage.removeItem('terrarium-test-fixture')}});
   // Load a deterministic habitat fixture via the normal save path, not a gameplay cheat.
   await page.evaluate(()=>{
    const d=JSON.parse(localStorage.getItem('tiny-terrariums-v3')),j=d.jars[1];
@@ -139,10 +141,11 @@ const {PNG}=require('pngjs');
    }
    j.items=[['Koi',1200,1],['Koi',1204,1],['Lily',1205+49*4,1],['Fern',1210,1],['Daisy',1200-49*10,1]];
    j.wet=65;j.health=100;j.stamp=Date.now()/1000;
-   localStorage.setItem('tiny-terrariums-v3',JSON.stringify(d));
+   sessionStorage.setItem('terrarium-test-fixture',JSON.stringify(d));
   });
   await page.reload();
   await page.waitForSelector('#load',{state:'hidden',timeout:60000});
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tiny-terrariums-v3')).jars[1].items.some(a=>a[0]==='Koi'));
   await page.waitForTimeout(2300);
   await page.screenshot({path:'wildlife.png'});
   await page.tap('#shelf');await tap('Field journal ›');
@@ -151,11 +154,11 @@ const {PNG}=require('pngjs');
   // Architecture fixture: build on an actual dry plateau, with other mature plants at its perimeter.
   await page.evaluate(()=>{
    const d=JSON.parse(localStorage.getItem('tiny-terrariums-v3')),j=d.jars[1];
-   d.tier=3;d.stock.Cabin=2;
+   d.tier=4;d.stock.Cabin=2;
    j.layers=Array.from({length:2401},(_,p)=>Math.hypot(p%49-24,Math.floor(p/49)-24)<19?'ccdddd':'');
    j.items=[['Maple',1200-49*12-8,1],['Fern',1200+49*10-8,1],['Moss',1200-49*10+9,1],['Daisy',1200+49*10+8,1]];
    j.stamp=Date.now()/1000;
-   localStorage.setItem('tiny-terrariums-v3',JSON.stringify(d));
+   sessionStorage.setItem('terrarium-test-fixture',JSON.stringify(d));
   });
   await page.reload();await page.waitForSelector('#load',{state:'hidden',timeout:60000});
   await tap('Collection');await tap('Homes');await tap('Cabin');
@@ -167,6 +170,14 @@ const {PNG}=require('pngjs');
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tiny-terrariums-v3')).jars[1].items.some(a=>a[0]==='Cabin'));
   await page.waitForTimeout(2200);await tap('View');
   await page.screenshot({path:'architecture.png'});
+  await page.tap('#sky');
+  await page.waitForSelector('#climatePanel[open]');
+  await tap('Winter');
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tiny-terrariums-v3')).jars[1].climate.profile===3);
+  await tap('Warmer');
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tiny-terrariums-v3')).jars[1].climate.target===-1);
+  await page.screenshot({path:'incubator.png'});
+  await tap('Close incubator');
   await page.tap('#shelf');await page.getByText('Little Meadow',{exact:true}).tap();
   await page.waitForFunction(()=>document.querySelector('h1').textContent==='Little Meadow');
   await page.tap('#shelf');page.once('dialog',d=>d.accept());

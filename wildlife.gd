@@ -5,6 +5,7 @@ const Eco=preload("res://ecology.gd")
 static func water_at(sim,p:int)->int:
 	if p<0 or p>=Sim.PLANE or not sim.bounds[p]:return -1
 	var t=sim.tops[p]
+	while t>0 and sim.grid[p+(t-1)*Sim.PLANE]==Sim.ICE:t-=1
 	if t<3:return -1
 	for h in range(t-1,-1,-1):
 		if sim.grid[p+h*Sim.PLANE]!=Sim.WATER:break
