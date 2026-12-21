@@ -19,3 +19,9 @@
 - Phase 10 architecture first pass: dry-footprint or waterfront bank validation, miniature crane preview with rotation and lowering, structural damage after excavating support, visible collapsed ruins; four newly modelled architectural props. Headless tests verify unsupported placement rejection, correct bank selection, stock use, rotation and structural failure. Shop playtest reached real first exhibition and purchase; the browser failure was in a test re-opening an already opened bag, now fixed.
 
 - Phase 11 incubator first pass: six profiles, adjustable temperature/humidity, weather mode and light cycle; physical surface freezing, snow accumulation and thaw. Climate regression verifies conversion mass and save. Architecture browser run passed actual starter, first bloom, exhibit, purchase, shop, water, undo/redo, and backup restoration; wildlife fixture had been overwritten by the outgoing game's autosave. Browser fixtures now inject at document initialization.
+
+## Phase 12 — collection expansion (first substantial content pass)
+- 58 additional original miniatures across 10 trees, 16 plants, 12 animals, 8 geology types and 12 architecture/decoration types, for 109 placeables total. A dedicated decor category and cross-category name search keep the larger collection navigable.
+- Species have defined growth conditions and durations; new stones have real conserved material identifiers and varied solid shapes; new architecture participates in footing checks, crane placement and finite inventory. New animal species join their appropriate movement families.
+- The thumbnail sheet is rendered from game meshes (and real lattice stone geometry) by `tools/render_catalogue.gd`.
+- Nine native suites pass, including a catalogue regression exercising each new geometry generator, pricing/gating and all eight new rock types with conservation/save checks. Web smoke now checks expanded tree collection and cross-category search.

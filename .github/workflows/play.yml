@@ -36,9 +36,10 @@ jobs:
           XDG_DATA_HOME="$(mktemp -d)" godot --headless --script tests/commerce.gd
           XDG_DATA_HOME="$(mktemp -d)" godot --headless --script tests/architecture.gd
           XDG_DATA_HOME="$(mktemp -d)" godot --headless --script tests/climate.gd
+          XDG_DATA_HOME="$(mktemp -d)" godot --headless --script tests/catalogue.gd
           godot --headless --export-release Web build/index.html
           test -s build/index.wasm
-          cp catalog.png build/catalog.png
+          cp catalog.png new_catalog.png build/
           sed -i "s/__BUILD__/${GITHUB_SHA:0:7}/g" build/index.html
       - name: Browser smoke test
         run: |
@@ -62,6 +63,7 @@ jobs:
             crane.png
             architecture.png
             incubator.png
+            collection.png
             failure.png
       - uses: actions/upload-artifact@v4
         with:

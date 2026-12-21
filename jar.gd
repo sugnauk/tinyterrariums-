@@ -46,6 +46,8 @@ var weather=0
 var dirty=false
 
 var drops=Node3D.new()
+const Catalog=preload("res://catalogue.gd")
+const Models=preload("res://miniature_models.gd")
 const Climate=preload("res://climate.gd")
 const Architecture=preload("res://architecture.gd")
 var building_preview=Node3D.new()
@@ -59,6 +61,7 @@ var fulfilled=[]
 var reputation=0
 var archive=[]
 var pricebook={}
+var catalog_tiers={}
 var goal_cache={}
 var goal_clock=-100.
 var selling=false
@@ -219,6 +222,7 @@ func _ready():
 		if legacy_access:
 			for n in TREES+PLANTS+ANIMALS+HOMES+ROCKS:stock[n]=maxi(3,int(stock.get(n,0)))
 	for n in TREES+PLANTS+ANIMALS+HOMES+ROCKS:pricebook[n]=Commerce.prices(n)
+	for n in Catalog.ALL:catalog_tiers[n]=Catalog.tier(n)
 	open_jar(slot)
 	if web:
 		callback=JavaScriptBridge.create_callback(command)
@@ -229,13 +233,13 @@ func pos(i):
 	return Vector3((int(i)%N-R)*STEP,0,(floor(float(i)/N)-R)*STEP)
 func index(p):
 	return roundi(p.x/STEP)+R+N*(roundi(p.z/STEP)+R)
-const TREES=["Maple","Cherry","Oak","Pine","Ginkgo","Jacaranda"]
-const PLANTS=["Daisy","Tulip","Lavender","Sunflower","Fern","Moss","Toadstool","Cactus","Lily","Aloe","Cosmos","Reeds","Grass"]
-const ANIMALS=["Koi","Goldfish","Tetra","Guppy","Rabbit","Fox","Frog","Bee","Butterfly","Snail","Turtle","Ladybird"]
-const ROCKS=["Pebbles","Basalt","Jade","Sandstone","Amethyst","Aquamarine","Quartz","Cairn"]
+const TREES=["Maple","Cherry","Oak","Pine","Ginkgo","Jacaranda"]+Catalog.TREES
+const PLANTS=["Daisy","Tulip","Lavender","Sunflower","Fern","Moss","Toadstool","Cactus","Lily","Aloe","Cosmos","Reeds","Grass"]+Catalog.PLANTS
+const ANIMALS=["Koi","Goldfish","Tetra","Guppy","Rabbit","Fox","Frog","Bee","Butterfly","Snail","Turtle","Ladybird"]+Catalog.ANIMALS
+const ROCKS=["Pebbles","Basalt","Jade","Sandstone","Amethyst","Aquamarine","Quartz","Cairn"]+Catalog.ROCKS
 const HOMES=Architecture.BUILDINGS
-const AQUATIC=["Koi","Goldfish","Tetra","Guppy"]
-const WINGS=["Bee","Butterfly","Ladybird"]
+const AQUATIC=Eco.FISH
+const WINGS=Eco.INSECTS
 const SAVE="user://jars3.json"
 var lid
 var glints=preload("res://glints.gd").new()
@@ -427,6 +431,7 @@ func branch(a,b,w,c):
 	var t=Transform3D(Basis(Quaternion(Vector3.UP,(b-a).normalized())).scaled_local(Vector3(w,a.distance_to(b)+w*.45,w)),(a+b)/2)
 	batches[0].append([t,Color(c)])
 func tree(p,s,kind):
+	if kind in Catalog.TREES:Models.tree(self,p,s,kind);return
 	var palettes=[
 		["592036","a32b32","d94923","fc7e21","ffd15b"],
 		["702c54","b44167","e97890","ffb0ae","ffdfc6"],
@@ -462,6 +467,7 @@ func tree(p,s,kind):
 			var tone=clampi(floori(1.6+d.y*5-d.x+randf2()*1.55),0,4)
 			shape(p+(center+d)*s,Vector3(f,(.045+.075*rng.randf())*s,f*.86),"e5f4ff" if int(jar.season)==3 and jar.climate.cover>.06 and tone>=3 else pal[tone],0,Vector3(.16*randf2(),.78,.18*randf2()))
 func herb(p,s,kind,flowering=true):
+	if kind in Catalog.PLANTS:Models.plant(self,p,s,kind,flowering);return
 	var ix=PLANTS.find(kind)
 	if kind=="Grass":
 		for j in 15:
@@ -513,7 +519,13 @@ func herb(p,s,kind,flowering=true):
 		shape(end+Vector3.UP*.046*s,Vector3(.114,.09,.114)*s,"87452a" if kind=="Sunflower" else "ffb82d")
 func mineral(p,kind):
 	var k=ROCKS.find(kind)
-	var col=Color(["92878c","425062","709361","edb286","ab7ddd","6be0da","d9d8e0","6c79a3"][k])
+	var col=Color(Sim.COLORS[Sim.ROCK_IDS[k]])
+	if k>=8:
+		for j in 5:
+			var w=.34 if k!=10 else .44
+			var h=.34 if k not in [10,11,12] else .16 if k==10 else .61
+			shape(p+Vector3(sin(2.4*j)*.19,h*.5,cos(2.4*j)*.19),Vector3(w,h*(1.-j*.11),w*.9),col.lightened(j*.05).darkened(.10),1,Vector3(.1*j,j*.86,.16))
+		return
 	var crystal=k in [4,5,6]
 	for j in (5 if crystal or k==0 else 3):
 		var d=Vector3(sin(2.4*j),0,cos(2.4*j))*min(.33,j*.15)
@@ -528,6 +540,7 @@ func mineral(p,kind):
 			if k==2 and l>1:c=Color("93b745")
 			shape(p+d+Vector3.UP*h*(.125+l*.25),Vector3(a,h*.25,a*.93),c,0,Vector3(0,j*.8,0))
 func home(p,kind):
+	if kind in Catalog.STRUCTURES:Models.structure(self,p,kind);return
 	if kind=="Bridge" or kind=="Dock":
 		var bridge=kind=="Bridge"
 		for j in 17:
@@ -638,7 +651,7 @@ func shaped_home(p:Vector3,kind:String,turn:int,health:float=100.,collapsed:bool
 			shape(p+Vector3(randf2()*.48,.08+rng.randf()*.12,randf2()*.39),Vector3(.28,.09,.10),pick(["604138","8a5d46","766c61"]),0,Vector3(0,rng.randf()*PI,.23*randf2()))
 		return
 	home(p,kind)
-	var scale_factor=.82 if kind in Architecture.WATER else 1. if kind in Architecture.SMALL else .68
+	var scale_factor=.82 if kind in Architecture.WATER else 1. if kind in Architecture.SMALL else .80 if kind in Catalog.STRUCTURES else .68
 	var basis=Basis(Vector3.UP,turn*PI*.5)*Basis(Vector3.FORWARD,(100.-health)*.0017)*Basis.from_scale(Vector3.ONE*scale_factor)
 	for k in 3:
 		for b in range(starts[k],batches[k].size()):
@@ -689,6 +702,7 @@ func lower_build():
 	dirty=true
 	notify(n+" lowered onto its foundation")
 func creature(kind):
+	if kind in Catalog.ANIMALS:Models.animal(self,kind);return
 	var k=ANIMALS.find(kind)
 	var c=Color(["fff5db","ff9729","43bdea","ea7992","fff4d3","b97738","7ebb48","f4c443","fa8b33","a76439","a6bb48","cb5434"][k])
 	if k<4:
@@ -868,7 +882,7 @@ func sync_ui():
 		goal_cache=Workshop.goals(jar,slot)
 		goal_clock=time
 	var goals=goal_cache
-	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health),j.name,j.exhibited,Workshop.hourly(j),int(j.stage),bool(j.get("vacant",false)),bool(j.get("ever_exhibited",j.exhibited))]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES,discoveries,tier,legacy_access,goals,jar.name,jar.exhibited,Workshop.COSTS,Workshop.hourly(jar),stock,Commerce.CONTRACTS,contract,fulfilled,reputation,archive.size(),Commerce.sale_price(jar),bool(jar.get("vacant",false)),pricebook,pending_build,jar.climate,Climate.NAMES]
+	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health),j.name,j.exhibited,Workshop.hourly(j),int(j.stage),bool(j.get("vacant",false)),bool(j.get("ever_exhibited",j.exhibited))]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES,discoveries,tier,legacy_access,goals,jar.name,jar.exhibited,Workshop.COSTS,Workshop.hourly(jar),stock,Commerce.CONTRACTS,contract,fulfilled,reputation,archive.size(),Commerce.sale_price(jar),bool(jar.get("vacant",false)),pricebook,pending_build,jar.climate,Climate.NAMES,{"Trees":TREES,"Plants":PLANTS,"Animals":ANIMALS,"Stones":ROCKS,"Homes":HOMES.filter(func(n):return n not in Catalog.DECOR),"Decor":Catalog.DECOR},Catalog.ALL,catalog_tiers]
 	JavaScriptBridge.get_interface("window").hud(JSON.stringify(info))
 func command(args):
 	var cmd=str(args[0])
@@ -1276,7 +1290,7 @@ func apply_tool():
 				if m==0:continue
 				if mode=="Drain" and m!=Sim.WATER:continue
 				if mode in ["Dig","Spoon","Drain"]:
-					if m in range(10,18):
+					if m in Sim.ROCK_IDS:
 						if mode=="Dig":sim.remove_rock(j)
 						continue
 					if sim.dig(j) and m<supply.size():supply[m]+=1
@@ -1396,7 +1410,7 @@ func ecology():
 	if int(jar.age)%5==0:save()
 func record_discovery(n:String):
 	if not discoveries.has(n):
-		discoveries[n]={"found":Time.get_unix_time_from_system(),"kind":"Wildlife" if n.split(" ")[0] in ANIMALS else "Plants"}
+		discoveries[n]={"found":Time.get_unix_time_from_system(),"kind":"Wildlife" if n.trim_suffix(" offspring") in ANIMALS else "Plants"}
 func clear_wildlife():
 	for child in wildlife_root.get_children():child.queue_free()
 	fish.clear()
@@ -1432,7 +1446,9 @@ func sync_wildlife():
 		var tail=Node3D.new()
 		body.add_child(tail)
 		if water:
-			tail.position=Vector3(-.185,0,0)
+			var small=item[0] in ["Shrimp","Neon tetra","Minnow"]
+			tail.position=Vector3(-.115 if small else -.185,0,0)
+			if small:tail.scale=Vector3.ONE*.65
 			begin()
 			var tint=Color("fff0cc") if item[0]=="Koi" else Color("df944f") if item[0]=="Goldfish" else Color("81c7d7")
 			for side in [-1,1]:
@@ -1446,8 +1462,9 @@ func sync_wildlife():
 				body.add_child(wing)
 				wing.position=Vector3(0,.035,side*.041)
 				begin()
-				var c=Color("f4d380") if item[0]=="Bee" else Color("f6984c") if item[0]=="Butterfly" else Color("d85543")
-				shape(Vector3(-.004,0,side*.073),Vector3(.15,.024,.16),c,1)
+				var c=Color("bde1d6") if item[0]=="Dragonfly" else Color("c1d98d") if item[0]=="Firefly" else Color("f4d380") if item[0]=="Bee" else Color("f6984c") if item[0]=="Butterfly" else Color("d85543")
+				shape(Vector3(-.004,0,side*.073),Vector3(.10 if item[0]=="Dragonfly" else .15,.018,.21 if item[0]=="Dragonfly" else .16),c,1)
+				if item[0]=="Dragonfly":shape(Vector3(-.085,0,side*.09),Vector3(.08,.018,.22),c,1)
 				shape(Vector3(-.025,.012,side*.10),Vector3(.064,.018,.074),Color("ffe7a2") if item[0]!="Ladybird" else Color("422526"),1)
 				finish(wing)
 				wings.append(wing)
@@ -1522,7 +1539,7 @@ func animate_animals(dt:float):
 		var desired=Wild.location(sim,int(f.route[0]),water)
 		var delta=desired-body.position
 		var horizontal=Vector3(delta.x,0,delta.z)
-		var speed=.31 if water else .055 if n=="Snail" else .19 if n=="Turtle" else .35
+		var speed=(.12 if n=="Shrimp" else .22 if n=="Loach" else .31) if water else .055 if n=="Snail" else .19 if n=="Turtle" else .35
 		f.speed=move_toward(float(f.speed),speed*vitality,dt*.55)
 		if horizontal.length()>.005:
 			f.heading=horizontal.normalized()

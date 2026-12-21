@@ -10,11 +10,18 @@ const SPECIES={
 	"Lily":[600,7200,85,22],"Aloe":[900,14400,30,25],"Cosmos":[300,3600,55,22],
 	"Reeds":[600,10800,82,21],"Maple":[7200,172800,63,18],"Cherry":[10800,259200,57,19],
 	"Oak":[3600,172800,59,19],"Pine":[3600,86400,43,15],"Ginkgo":[7200,172800,53,20],
-	"Jacaranda":[3600,129600,60,26]
+	"Jacaranda":[3600,129600,60,26],
+	"Birch":[3600,172800,62,16],"Willow":[3600,172800,82,20],"Spruce":[3600,86400,55,13],"Cypress":[3600,172800,45,23],
+	"Cedar":[7200,172800,49,17],"Wisteria":[3600,129600,63,20],"Dogwood":[7200,172800,59,18],"Palm":[3600,129600,67,28],
+	"Baobab":[7200,259200,32,29],"Bonsai":[21600,604800,56,19],
+	"Succulent":[600,14400,30,25],"Bluebell":[300,3600,60,18],"Poppy":[300,3600,46,20],"Iris":[600,7200,60,21],
+	"Orchid":[1800,21600,74,24],"Lotus":[900,10800,86,24],"Bamboo":[1800,43200,67,25],"Clover":[120,1800,57,20],
+	"Strawberry":[600,10800,60,21],"Bracken":[600,10800,70,19],"Heather":[600,21600,48,16],"Daffodil":[600,7200,58,17],
+	"Snowdrop":[600,7200,65,9],"Water hyacinth":[600,10800,86,25],"Fescue":[120,2400,46,18],"Button mushroom":[900,7200,79,18]
 }
-const FISH=["Koi","Goldfish","Tetra","Guppy"]
-const INSECTS=["Bee","Butterfly","Ladybird"]
-const LAND=["Rabbit","Fox","Frog","Snail","Turtle"]
+const FISH=["Koi","Goldfish","Tetra","Guppy","Betta","Loach","Shubunkin","Neon tetra","Minnow","Shrimp"]
+const INSECTS=["Bee","Butterfly","Ladybird","Dragonfly","Firefly"]
+const LAND=["Rabbit","Fox","Frog","Snail","Turtle","Gecko","Crab","Beetle","Hedgehog"]
 const CLIMATES=[20.,20.,26.,9.,28.,32.]
 static func duration(n:String)->float:return float(SPECIES.get(n,[0,3600])[1])
 static func germination(n:String)->float:return float(SPECIES[n][0])/duration(n)
@@ -30,10 +37,10 @@ static func ensure(j:Dictionary):
 static func living(n:String)->bool:return SPECIES.has(n) or n in FISH or n in INSECTS or n in LAND
 static func root_ok(n:String,stack:String)->bool:
 	while stack.ends_with("n"):stack=stack.left(-1)
-	if n=="Lily":return stack.ends_with("w") or stack.ends_with("wi")
-	if n in ["Aloe","Cactus","Lavender"]:return not stack.is_empty() and stack[-1] in ["s","a","d","o"]
+	if n in ["Lily","Lotus","Water hyacinth"]:return stack.ends_with("w") or stack.ends_with("wi")
+	if n in ["Aloe","Cactus","Lavender","Succulent","Baobab"]:return not stack.is_empty() and stack[-1] in ["s","a","d","o"]
 	if n=="Reeds":return not stack.is_empty() and stack[-1] in ["w","d","m","o"]
-	if n=="Moss":return not stack.is_empty() and stack[-1] in ["d","m","o","r","1","2","3","4","5","6","7","8"]
+	if n=="Moss":return not stack.is_empty() and stack[-1] in ["d","m","o","r","1","2","3","4","5","6","7","8","A","B","C","D","E","F","G","H"]
 	if stack.length()<2:return false
 	return stack[-1] in ["d","m","o"] and stack[-2] in ["d","m","o","r"]
 static func nearby(p:int,r:int)->Array:
@@ -55,7 +62,7 @@ static func water_depth(stack:String)->int:
 static func roots(a:Array,layers:Array)->Array:
 	# Actual connected substrate cell coordinates [column, height]. Keep bounded per plant.
 	var n:String=a[0]
-	if n in ["Moss","Lily","Reeds"] or a[2]<germination(n)*.5:return []
+	if n in ["Moss","Lily","Reeds","Lotus","Water hyacinth"] or a[2]<germination(n)*.5:return []
 	var p=int(a[1])
 	var s:String=layers[p]
 	if s.is_empty():return []
@@ -175,7 +182,7 @@ static func step(j:Dictionary,seconds:float,season:int,weather:int,boost:float=1
 			var spec:Array=SPECIES[n]
 			d.roots=roots(a,layers)
 			var diff=absf(float(local.moisture)-float(spec[2]))
-			var dormant=season==3 and n in ["Pine","Maple","Cherry","Oak","Ginkgo","Moss","Grass"] and env.temperature<8.
+			var dormant=season==3 and n in ["Pine","Maple","Cherry","Oak","Ginkgo","Moss","Grass","Birch","Spruce","Cedar","Snowdrop","Heather","Fescue"] and env.temperature<8.
 			var td=0. if dormant and env.temperature>=-7. else absf(float(env.temperature)-float(spec[3]))
 			var competitors=0
 			for b in j.items:
@@ -183,13 +190,13 @@ static func step(j:Dictionary,seconds:float,season:int,weather:int,boost:float=1
 				var delta=Vector2(int(a[1])%N-int(b[1])%N,int(a[1])/N-int(b[1])/N)
 				if delta.length()<4.:competitors+=1
 			if not root_ok(n,layers[int(a[1])]):problem="Unsuitable substrate";severity=1.5
-			elif n not in ["Lily","Reeds","Moss"] and local.moisture>90:problem="Waterlogged roots";severity=1.4
+			elif n not in ["Lily","Reeds","Moss","Lotus","Water hyacinth"] and local.moisture>90:problem="Waterlogged roots";severity=1.4
 			elif diff>33:problem="Dry roots" if local.moisture<spec[2] else "Excess moisture";severity=1.
 			elif td>12:problem="Temperature stress";severity=.8
 			elif env.light<22:problem="Insufficient light";severity=.6
-			elif local.fertility<15 and n not in ["Moss","Cactus","Lily","Aloe"]:problem="Poor substrate";severity=.7
+			elif local.fertility<15 and n not in ["Moss","Cactus","Lily","Aloe","Lotus","Water hyacinth","Succulent"]:problem="Poor substrate";severity=.7
 			elif competitors>3:problem="Overcrowded roots";severity=.6
-			elif a[2]>.3 and d.roots.size()<3 and n not in ["Moss","Reeds","Lily"]:problem="Limited root space";severity=.6
+			elif a[2]>.3 and d.roots.size()<3 and n not in ["Moss","Reeds","Lily","Lotus","Water hyacinth"]:problem="Limited root space";severity=.6
 			quality=clampf(1.-diff*.006-td*.012-maxf(0.,competitors-1)*.07,.25,1.)
 			quality*=clampf(float(env.light)/65.,.35,1.15)
 			quality*=clampf(float(env.fertility)/65.,.35,1.15)
@@ -206,7 +213,7 @@ static func step(j:Dictionary,seconds:float,season:int,weather:int,boost:float=1
 				if local.depth<3:problem="Needs deeper water";severity=1.6
 				elif env.oxygen<38:problem="Low oxygen";severity=1.3
 				elif env.quality<45:problem="Poor water quality";severity=1.
-				elif env.temperature<8 or env.temperature>32:problem="Temperature stress";severity=.8
+				elif env.temperature<(19. if n in ["Betta","Neon tetra","Guppy"] else 6.) or env.temperature>32:problem="Temperature stress";severity=.8
 			elif n not in INSECTS and (layers[int(a[1])].is_empty() or local.depth>0):
 				problem="Needs dry ground";severity=1.3
 			if problem.is_empty() and d.hunger<15:problem="Hungry";severity=.6

@@ -5,13 +5,14 @@ const H=64
 const PLANE=N*N
 const SIZE=PLANE*H
 const CHUNK=8
-const MATERIALS=[".","s","r","d","w","c","m","o","a","p","1","2","3","4","5","6","7","8","n","i"]
-const NAMES=["Air","Sand","Gravel","Soil","Water","Clay","Mud","Compost","Coarse sand","Charcoal","Pebbles","Basalt","Jade","Sandstone","Amethyst","Aquamarine","Quartz","Cairn","Snow","Ice"]
-const COLORS=["000000","d9b16c","7c7776","805238","328b9a","a96b54","62493b","54372b","c19b6d","30363d","92878c","425062","709361","edb286","ab7ddd","6be0da","d9d8e0","6c79a3","e8f3fa","acd4df"]
-const REPOSE=[0,1,2,3,0,6,1,3,2,3,99,99,99,99,99,99,99,99,2,99]
+const MATERIALS=[".","s","r","d","w","c","m","o","a","p","1","2","3","4","5","6","7","8","n","i","A","B","C","D","E","F","G","H"]
+const NAMES=["Air","Sand","Gravel","Soil","Water","Clay","Mud","Compost","Coarse sand","Charcoal","Pebbles","Basalt","Jade","Sandstone","Amethyst","Aquamarine","Quartz","Cairn","Snow","Ice","Granite","Limestone","Slate","Obsidian","Rose quartz","Malachite","Pumice","Agate"]
+const COLORS=["000000","d9b16c","7c7776","805238","328b9a","a96b54","62493b","54372b","c19b6d","30363d","92878c","425062","709361","edb286","ab7ddd","6be0da","d9d8e0","6c79a3","e8f3fa","acd4df","a39c96","d3c3a6","546374","3c3349","e7b2c7","42947e","bbb4a3","c19778"]
+const REPOSE=[0,1,2,3,0,6,1,3,2,3,99,99,99,99,99,99,99,99,2,99,99,99,99,99,99,99,99,99]
 const WATER=4
 const SNOW=18
 const ICE=19
+const ROCK_IDS=[10,11,12,13,14,15,16,17,20,21,22,23,24,25,26,27]
 var grid=PackedByteArray()
 var bounds=PackedByteArray()
 var tops=PackedInt32Array()
@@ -235,7 +236,7 @@ func load_rocks(data:Array):
 		var group=[]
 		for point in entry:
 			var i=int(point)
-			if valid(i) and grid[i] in range(10,18):group.append(i)
+			if valid(i) and grid[i] in ROCK_IDS:group.append(i)
 		if group.size():register(group)
 func register(group:Array):
 	var id=rocks.size()
@@ -244,7 +245,8 @@ func register(group:Array):
 func rock(p:int,type:int)->bool:
 	var xx=p%N
 	var zz=p/N
-	var radius=2 if type==0 else 3
+	var radius=2 if type in [0,14] else 3
+	var levels=3 if type in [0,10,14] else 5 if type in [8,9,15] else 6
 	# Spawn above the highest surface covered by the whole rock, not only the aim point.
 	var peak=0
 	for z in range(-radius,radius+1):
@@ -255,13 +257,17 @@ func rock(p:int,type:int)->bool:
 			if not bounds[q]:return false
 			peak=maxi(peak,tops[q])
 	var h=maxi(6,peak+3)
-	if h+(3 if type==0 else 6)>=H:return false
+	if h+levels>=H:return false
 	var group=[]
 	for z in range(-radius,radius+1):
 		for x in range(-radius,radius+1):
-			for k in range(3 if type==0 else 6):
+			for k in levels:
 				var r=radius+.05-k*.26
-				if type in [4,5,6]:r=1.6-k*.12
+				if type in [4,5,6,11,12]:r=1.6-k*.12
+				if type==9:r=radius-.08*k
+				if type==10:r=radius-.4*k
+				if type==15:r=radius-.3*k
+				if type==14 and k>0 and (x+z+k)%5==0:continue
 				if type==7:r=radius-k*.35
 				if Vector2(x,z).length()>r:continue
 				if xx+x<0 or xx+x>=N or zz+z<0 or zz+z>=N:continue
@@ -269,7 +275,7 @@ func rock(p:int,type:int)->bool:
 				if not valid(i) or grid[i]!=0:return false
 				group.append(i)
 	if group.is_empty():return false
-	for i in group:put(i,10+type)
+	for i in group:put(i,ROCK_IDS[type])
 	register(group)
 	return true
 func move_rocks():

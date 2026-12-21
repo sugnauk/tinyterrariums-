@@ -1,8 +1,9 @@
 extends RefCounted
+const Catalog=preload("res://catalogue.gd")
 const Sim=preload("res://granular.gd")
-const BUILDINGS=["Cabin","Cottage","Lodge","Tower","Tea house","Porch hut","Mushroom","Windmill","Bridge","Dock","Lantern","Campfire"]
-const SMALL=["Lantern","Campfire"]
-const WATER=["Bridge","Dock"]
+const BUILDINGS=["Cabin","Cottage","Lodge","Tower","Tea house","Porch hut","Mushroom","Windmill","Bridge","Dock","Lantern","Campfire"]+Catalog.STRUCTURES
+const SMALL=["Lantern","Campfire","Bench","Barrel","Fence","Log","Signpost","Stone arch"]
+const WATER=["Bridge","Dock","Waterwheel"]
 static func size(n:String)->Vector2i:
 	if n in SMALL:return Vector2i(2,2)
 	if n in WATER:return Vector2i(7,2)
@@ -45,7 +46,7 @@ static func support(sim,p:int,n:String,turn:int)->Dictionary:
 	if reason.is_empty():
 		if n=="Bridge":
 			if wet<2 or left<2 or right<2:reason="Bridge needs two dry banks and water between"
-		elif n=="Dock":
+		elif n in ["Dock","Waterwheel"]:
 			if wet<2 or (left<2 and right<2):reason="Dock needs a shore and water"
 		elif count==0 or float(dry)/maxi(1,count)<.83:reason="Requires a broad dry foundation"
 		if reason.is_empty() and high-low>3:reason="Level the foundation first"

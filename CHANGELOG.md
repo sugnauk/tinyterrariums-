@@ -37,3 +37,9 @@ Empty first jar, slower growth, 46 selectable models and revamped glass/wooden l
 - Autumn, spring, summer, winter, tropical and desert presets with programmable heat, humidity, weather and light cycle.
 - Actual snow and ice material cells; water freezes and thaws with conserved material quantities. Rain introduces physical droplets while weather is active.
 - Snow-tolerant roots recognize underlying substrate; selected winter plants become dormant rather than dying solely from cold.
+
+### Phase 12 — miniature collection
+- Expanded to 109 placeable types, 58 new models with searchable collection and a dedicated decoration category.
+- New rock material codes preserve old saves; eight extra stone shapes settle as coherent solid bodies.
+- New species receive habitat and growth metadata, stock/prices and unlock gates.
+- Added model and material regression coverage and generated atlas from genuine geometry.

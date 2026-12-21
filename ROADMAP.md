@@ -13,3 +13,5 @@
 10: architecture first pass: physical substrate checks, miniature crane, rotation, lowering, instability and collapse, bridge/dock/lantern/fire. 11: incubators, actual freeze/thaw and climate transitions next.
 
 11: first seasonal incubator pass with six climates, user-controlled environment, real snow/ice and thaw. 12: extensive catalogue expansion still needed.
+
+12: first substantial expansion (109 placeable types). Catalogue remains extensible; full long-term targets require further production.

@@ -1,12 +1,13 @@
 extends RefCounted
+const Catalog=preload("res://catalogue.gd")
 const Eco=preload("res://ecology.gd")
 const Workshop=preload("res://workshop.gd")
-const STOCK_START={"Pebbles":4,"Daisy":5,"Moss":5,"Grass":6,"Fern":3}
+const STOCK_START={"Pebbles":4,"Daisy":5,"Moss":5,"Grass":6,"Fern":3,"Clover":3,"Fescue":3,"Bluebell":2,"Button mushroom":2}
 const STAGE_KITS=[
 	STOCK_START,
-	{"Lily":3,"Reeds":3,"Snail":2,"Butterfly":2,"Tulip":3,"Lavender":3,"Basalt":2,"Sandstone":2},
-	{"Koi":3,"Goldfish":2,"Frog":2,"Maple":2,"Pine":2,"Cherry":2,"Cairn":2},
-	{"Cabin":2,"Cottage":2,"Lodge":1,"Tea house":1,"Windmill":1,"Bridge":2,"Dock":2,"Lantern":4,"Campfire":2},
+	{"Lily":3,"Reeds":3,"Snail":2,"Butterfly":2,"Tulip":3,"Lavender":3,"Basalt":2,"Sandstone":2,"Lotus":2,"Orchid":2,"Granite":2,"Dragonfly":2,"Beetle":2,"Clover":2},
+	{"Koi":3,"Goldfish":2,"Frog":2,"Maple":2,"Pine":2,"Cherry":2,"Cairn":2,"Birch":2,"Willow":2,"Betta":2,"Shrimp":2,"Rose quartz":2},
+	{"Cabin":2,"Cottage":2,"Lodge":1,"Tea house":1,"Windmill":1,"Bridge":2,"Dock":2,"Lantern":4,"Campfire":2,"Pagoda":1,"Gazebo":1,"Bench":3,"Barrel":3,"Signpost":3},
 	{"Pine":3,"Fern":3,"Moss":3,"Lodge":1,"Basalt":2}
 ]
 const CONTRACTS=[
@@ -17,7 +18,7 @@ const CONTRACTS=[
 ]
 static func prices(n:String)->int:
 	if n in ["Pebbles","Moss","Grass","Daisy"]:return 1
-	if n in Workshop.ARCH:return 2 if n in ["Lantern","Campfire"] else 4 if n in ["Bridge","Dock"] else 8 if n in ["Cabin","Cottage","Porch hut"] else 12
+	if n in Workshop.ARCH:return 2 if n in Catalog.DECOR else 4 if n in ["Bridge","Dock"] else 8 if n in ["Cabin","Cottage","Porch hut"] else 12
 	if n in Eco.FISH:return 5 if n=="Koi" else 3
 	if Eco.SPECIES.has(n):return 4 if Eco.duration(n)>86400 else 2
 	if Eco.living(n):return 2
@@ -26,7 +27,7 @@ static func grant(stock:Dictionary,stage:int):
 	for n in STAGE_KITS[clampi(stage,0,4)]:
 		stock[n]=int(stock.get(n,0))+int(STAGE_KITS[clampi(stage,0,4)][n])
 static func stock_item(n:String)->bool:
-	return Eco.living(n) or n in Workshop.ARCH or n in ["Pebbles","Basalt","Jade","Sandstone","Amethyst","Aquamarine","Quartz","Cairn"]
+	return Eco.living(n) or n in Workshop.ARCH or n in Catalog.ROCKS or n in ["Pebbles","Basalt","Jade","Sandstone","Amethyst","Aquamarine","Quartz","Cairn"]
 static func commission(id:String)->Dictionary:
 	for c in CONTRACTS:
 		if c.id==id:return c
@@ -43,7 +44,7 @@ static func eligible(j:Dictionary,c:Dictionary)->bool:
 		elif a[0] in Eco.FISH and a[3].health>=90.:
 			fish+=1 if a[0]=="Koi" else 0;found[a[0]]=true
 		elif Eco.living(a[0]) and a[3].health>=85.:found[a[0]]=true
-		elif a[0] in Workshop.ARCH and a[0] not in ["Bridge","Dock","Lantern","Campfire"] and (a.size()<4 or a[3].get("structure",{}).get("health",100.)>=70.):home=true
+		elif a[0] in Workshop.ARCH and a[0] not in Catalog.DECOR and a[0] not in ["Bridge","Dock","Waterwheel"] and (a.size()<4 or a[3].get("structure",{}).get("health",100.)>=70.):home=true
 	if mature.size()<int(c.plants) or fish<int(c.fish) or (c.home and not home) or (c.spring and j.springs.is_empty()):return false
 	for n in c.get("specific",[]):
 		if not found.has(n):return false

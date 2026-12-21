@@ -59,6 +59,9 @@ func rebuild_chunk(c:Vector2i):
 				var hue=Color(Sim.COLORS[m])
 				var noise=(float(hash(Vector3i(x,y,z))%23)-11.)*.008
 				hue=hue.lightened(maxf(0.,noise)).darkened(maxf(0.,-noise))
+				if m in [21,22,27]:hue=hue.lightened(.15 if y%3==0 else 0.).darkened(.11 if y%3==1 else 0.)
+				if m==25:hue=hue.lerp(Color("b1cf93"),.32 if (x+y+z)%4==0 else 0.)
+				if m==20 and (x*7+z*3+y*5)%11==0:hue=hue.lerp(Color("4a4542"),.45)
 				for f in 6:
 					if f==2 and y==0:continue
 					var j=i+DELTAS[f]

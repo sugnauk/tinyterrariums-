@@ -19,3 +19,5 @@
 - Architectural support samples the physical substrate footprint, but buildings are not fully rigid-body voxel collision shapes. Collapse produces a ruin visual rather than a simulated collection of loose wooden pieces. Underwater pilings use actual substrate height; bridge/dock load mechanics are simplified.
 
 - The incubator is a simplified climate-control model, not thermodynamics; ice is discrete surface cells, not a rigid sheet with fracture or real density. Off-screen snow and thaw are coarse approximations. Roof snow is based on overall physical snow cover, not deposited at each roof vertex.
+
+Phase 12: 109 placeables is an initial subset rather than the final multi-hundred catalogue. Animals share navigation families; individually unique interactions, species-specific genetics and richer decorative animation remain future work. Models are stylised procedural meshes, not hand-sculpted production assets.

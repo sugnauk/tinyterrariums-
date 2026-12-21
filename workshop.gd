@@ -1,12 +1,15 @@
 extends RefCounted
+const Catalog=preload("res://catalogue.gd")
 const Eco=preload("res://ecology.gd")
 const NAMES=["First Bloom","Still Water","Flowing Water","A Little Home","Winter Garden"]
 const COSTS=[0,5,15,25,40]
 const STARTER=["Gravel","Soil","Pebbles","Moss","Grass","Fern","Daisy","Spoon","Dig","Mist","Inspect","Prune","Light","Boost","Rake","Tamper"]
 const POND=["Water","Clay","Compost","Sand","Coarse sand","Charcoal","Drain","Lily","Reeds","Snail","Butterfly","Bee","Ladybird","Tulip","Lavender","Cosmos","Cactus","Aloe","Sunflower","Toadstool","Basalt","Jade","Sandstone","Quartz","Feed"]
 const STREAM=["Spring","Koi","Goldfish","Tetra","Guppy","Frog","Turtle","Maple","Cherry","Oak","Pine","Ginkgo","Jacaranda","Amethyst","Aquamarine","Cairn","Rabbit","Fox"]
-const ARCH=["Cabin","Cottage","Lodge","Tower","Tea house","Porch hut","Mushroom","Windmill","Bridge","Dock","Lantern","Campfire"]
+const ARCH=["Cabin","Cottage","Lodge","Tower","Tea house","Porch hut","Mushroom","Windmill","Bridge","Dock","Lantern","Campfire"]+Catalog.STRUCTURES
 static func required(n:String)->int:
+	var tier=Catalog.tier(n)
+	if tier>=0:return tier
 	if n in STARTER:return 0
 	if n in POND:return 1
 	if n in STREAM:return 2
@@ -35,11 +38,11 @@ static func goals(j:Dictionary,index:int)->Dictionary:
 		gravel+=s.count("r")
 		soil+=s.count("d")+s.count("m")+s.count("o")
 		water+=s.count("w")
-		for c in "12345678":rock+=s.count(c)
+		for c in "12345678ABCDEFGH":rock+=s.count(c)
 	var mature=maturity(j)
 	var any_plant=j.items.any(func(a):return Eco.SPECIES.has(a[0]) and a[3].health>0)
 	var any_fish=j.items.any(func(a):return a[0] in Eco.FISH and a[3].health>=70.)
-	var house=j.items.any(func(a):return a[0] in ARCH and a[0] not in ["Bridge","Dock","Lantern","Campfire"] and (a.size()<4 or a[3].get("structure",{}).get("health",100.)>=70.))
+	var house=j.items.any(func(a):return a[0] in ARCH and a[0] not in Catalog.DECOR and a[0] not in ["Bridge","Dock","Waterwheel"] and (a.size()<4 or a[3].get("structure",{}).get("health",100.)>=70.))
 	var stage=int(j.stage)
 	var checks=[
 		["Add gravel drainage",gravel>=50],

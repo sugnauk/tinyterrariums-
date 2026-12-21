@@ -12,3 +12,5 @@ Godot 4.8 GL Compatibility, single-threaded WebAssembly export, low-resolution 3
 - `architecture.gd` defines size/footprint sampling and structural health from current material occupancy. Preview objects do not spend stock; lower validates foundation and records rotation, health and support height. Static batches transform detailed models to miniature scale.
 
 - `climate.gd` owns profiles, automatic weather, configurable light cycle and bounded physical water/snow/ice phase changes; ecology uses the selected temperature/humidity targets.
+
+Phase 12: `catalogue.gd` defines family entries and progression gates; `miniature_models.gd` makes original 3D geometry; `tools/render_catalogue.gd` generates the web atlas from that geometry; `tests/catalogue.gd` exercises model generation, material conservation and serialization.
