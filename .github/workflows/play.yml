@@ -29,6 +29,7 @@ jobs:
           mkdir -p build
           godot --headless --import
           XDG_DATA_HOME="$(mktemp -d)" godot --headless --script tests/construction.gd
+          XDG_DATA_HOME="$(mktemp -d)" godot --headless --script tests/migration.gd
           godot --headless --export-release Web build/index.html
           test -s build/index.wasm
           cp catalog.png build/catalog.png

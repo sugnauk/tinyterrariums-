@@ -59,7 +59,17 @@ func package():
 		draw_arc(aim,12,0,TAU,32,Color("ffdf8e",.7),1)
 	var a=Vector2(clamp(p.x-10,16,320),clamp(p.y-27,60,485))
 	draw_set_transform(a,-.61)
-	var color=Color("c9a16c") if mat!=4 else Color("508d9b")
+	if mat==4:
+		draw_arc(Vector2(15,-2),12,-1.8,1.8,18,Color("193d48"),5)
+		draw_arc(Vector2(15,-2),12,-1.8,1.8,18,Color("83bac2"),2)
+		draw_colored_polygon(PackedVector2Array([Vector2(-15,-18),Vector2(-7,-22),Vector2(8,-22),Vector2(18,-12),Vector2(17,21),Vector2(-16,21),Vector2(-21,-9),Vector2(-30,-18),Vector2(-30,-24)]),Color("335e70"))
+		draw_colored_polygon(PackedVector2Array([Vector2(-14,-14),Vector2(12,-14),Vector2(14,17),Vector2(-14,17)]),Color("7cb6bd"))
+		draw_rect(Rect2(-11,3,24,13),Color("4994aa"))
+		draw_rect(Rect2(-10,-12,3,26),Color("c8e6db"))
+		draw_line(Vector2(-25,-20),Vector2(-14,-15),Color("b5d8cc"),2)
+		draw_set_transform(Vector2.ZERO)
+		return
+	var color=Color("c9a16c")
 	var pts=PackedVector2Array([Vector2(-21,-28),Vector2(15,-28),Vector2(21,-14),Vector2(19,20),Vector2(-16,22),Vector2(-22,8)])
 	draw_colored_polygon(pts,Color("382a31"))
 	draw_colored_polygon(PackedVector2Array([Vector2(-19,-25),Vector2(13,-25),Vector2(19,-14),Vector2(17,17),Vector2(-15,19),Vector2(-19,7)]),color)

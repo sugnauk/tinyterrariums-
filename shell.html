@@ -74,10 +74,12 @@ em{font:600 2.62cqw system-ui;background:#436462;color:#fff4cd;padding:.22cqw .8
 #flow{display:flex;gap:.4cqw}
 #flow button{padding:1.3cqw;border-radius:1.1cqw;background:#314a45}
 #flow button.on{background:#f6d89c;color:#362d25}
-#tools{flex-wrap:wrap;gap:1cqw}
-#tools button{flex:1 1 14%}
-#tools button span{font-size:2.85cqw}
+#tools{flex-wrap:nowrap;gap:1cqw;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;pointer-events:auto;touch-action:pan-x}
+#tools::-webkit-scrollbar{display:none}
+#tools button{flex:1 0 15%;min-width:15%}
+#tools button span{font-size:2.85cqw;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #telemetry{font-size:2.9cqw;font-family:monospace;color:#c1d5c7;line-height:1.6;margin-top:3cqw}
+.save-actions{border-top:1px solid #fff3d633;margin-top:2cqw}.save-actions button{font-size:3.25cqw;color:#f0d5a1}
 #stats{position:absolute;right:3cqw;bottom:33cqw;padding:1.4cqw 2cqw;background:#152d32b8;font-size:2.8cqw;border-radius:2cqw}
 #version{font-size:2.45cqw;color:#bbd1bd;letter-spacing:.1cqw}
 #progress{top:31cqw}
@@ -89,7 +91,7 @@ em{font:600 2.62cqw system-ui;background:#436462;color:#fff4cd;padding:.22cqw .8
 <div id="money"><i class="coin"></i><span id="gold">30</span></div><button class="round" id="shelf" aria-label="Jar shelf"></button></header>
 <div class="row"><div id="vitals"></div><button class="round" id="camera" aria-label="Camera angle"></button><button class="round" id="sky" aria-label="Change weather"></button><button class="round" id="audio" aria-label="Toggle sound"></button><button class="round" id="watch" aria-label="Ambient mode"></button></div>
 <div id="package" hidden><i id="bag">✳</i><div id="packinfo"><b id="packname"></b><span id="quantity"></span></div><button id="opener">Open</button><div id="flow" hidden><button aria-label="Fine flow" onclick="send('Flow1')">I</button><button aria-label="Regular flow" onclick="send('Flow2')">II</button><button aria-label="Wide flow" onclick="send('Flow3')">III</button></div></div><div id="stats" hidden></div><div id="progress" hidden></div><footer><div id="hint"></div><div id="tabs"></div><nav id="tools"></nav></footer></div>
-<dialog id="picker"><div class="row"><h2>Collection</h2><button aria-label="Close" onclick="$('picker').close()">✕</button></div><div id="categories"></div><div id="grid"></div></dialog><dialog id="panel"><div class="row"><h2>Your shelf</h2><button onclick="panel.close()">✕</button></div><p>Healthy plants and animals earn coins in the open jar. Plants keep growing while you’re away. Keep moisture at 20–90%. Use Mist when dry. First Bloom includes a free 30× Sunbeam for 20 seconds.</p><div id="list"></div><button id="clear">Empty this jar</button><p id="telemetry"></p><small id="version">Construction update · __BUILD__</small></dialog>
+<dialog id="picker"><div class="row"><h2>Collection</h2><button aria-label="Close" onclick="$('picker').close()">✕</button></div><div id="categories"></div><div id="grid"></div></dialog><dialog id="panel"><div class="row"><h2>Your shelf</h2><button onclick="panel.close()">✕</button></div><p>Healthy plants and animals earn coins in the open jar. Plants keep growing while you’re away. Keep moisture at 20–90%. Use Mist when dry. First Bloom includes a free 30× Sunbeam for 20 seconds.</p><div id="list"></div><button id="clear">Empty this jar</button><div class="row save-actions"><button id="exportsave">Export backup</button><button id="restoreSave">Restore backup</button><input id="backupfile" type="file" accept=".json,application/json" hidden></div><p id="telemetry"></p><small id="version">Construction update · __BUILD__</small></dialog>
 <div id="load">Tiny Terrariums<progress id="bar"></progress><span id="error"></span></div></main>
 <script src="$GODOT_URL"></script><script>
 const $=id=>document.getElementById(id),paths={
@@ -145,6 +147,8 @@ function catalog(){
  if(!$('picker').open)$('picker').showModal()
 }
 function render(){
+ const keepScroll=$('tools').dataset.group===active?$('tools').scrollLeft:0
+ $('tools').dataset.group=active
  $('tabs').replaceChildren();$('tools').replaceChildren()
  for(const n of ['Start','Terrain','Tools','Collection','Care']){
  if(n==='Start'&&(current!==0||completed))continue
@@ -152,6 +156,7 @@ function render(){
  }
  button('Undo',()=>send('Undo'),'tabs','↶')
  let options=active==='Place'?['View',choice,'Browse','Dig','Camera']:groups[active]
+ if(!options)options=groups.Terrain
  for(const n of options){
  const label=n==='Boost'?(boost?boost+'s':used||completed||current!==0?'Light':'Sunbeam'):labels[n]||n
  const pic=all.includes(n)?thumb(n):icon(({Bed:'Soil',Boost:'sky',Camera:'watch',Browse:'shelf'})[n]||fallback[n]||n)
@@ -160,6 +165,7 @@ function render(){
  if(n==='Boost')b.id='boostButton'
  if(n==='Boost'&&(boost>0||(!completed&&(current!==0||used||step<3))))b.disabled=true
  }
+ $('tools').scrollLeft=keepScroll
 }
 window.hud=s=>{
 let [i,g,h,w,m,msg,a,data,sky,pr,tutorial,st,u,bt,done,view,sup,mat,isOpen,rate,units,act,physics,mesh,fps,springs]=JSON.parse(s)
@@ -170,7 +176,7 @@ $('vitals').textContent='♥ '+h+'%   ·   Moisture '+w+'%'
 $('sky').innerHTML=icon(['sky','Water','Mist'][sky])
 bagSupply=sup;selectedMaterial=mat;opened=isOpen;flow=rate
 $('package').hidden=!mat
-$('packname').textContent=m==='Water'?'Water jug':m+' bag'
+$('packname').textContent=m==='Water'?'Water jug':m+' bag';$('bag').textContent=m==='Water'?'◕':'✳';$('bag').style.background=m==='Water'?'linear-gradient(105deg,#38586b,#a6e2d6,#407e91)':''
 $('quantity').textContent=mat?(sup[mat].toLocaleString()+' grains remaining'):''
 $('opener').hidden=isOpen&&sup[mat]>0
 $('opener').textContent=isOpen?'Refill · 1 coin':m==='Water'?'Uncork':'Tear open'
@@ -181,6 +187,8 @@ $('telemetry').innerHTML=metrics
 let hint=m==='View'?'Drag to orbit  ·  Tap the camera to change angle':groups.Terrain.includes(m)?'Hold on the ground to '+(m==='Dig'?'dig':'pour '+m.toLowerCase()):'Tap to place '+m+'  ·  '+habitat(m)
 if(active==='Start')hint=step===0?'Pour a little gravel for drainage':step===1?'Pour soil over the gravel':step===2?'Plant a daisy in the soil':(used?'Watch your first seed grow':'Try a free Sunbeam or let your seed grow')
 if(mat)hint=isOpen?'Hold over the jar to pour · Drag to spread':'Open the package, then hold over the jar'
+if(active==='Terrain'&&m==='View')hint='Swipe the material tray for clay, compost and more'
+if(active==='Tools'&&m==='View')hint='Swipe the tool tray to find more tools'
 if(active==='Tools'&&!mat&&m!=='View')hint=({Spring:'Tap elevated ground to recirculate water · Tap again to remove',Drain:'Hold over water to recover it',Rake:'Hold to level terrain',Tamper:'Hold to compact substrate',Spoon:'Recover small quantities',Dig:'Hold to excavate'})[m]||hint
 if(active==='Care')hint=completed?'Grow light  ·  3 coins for 5× growth over 60s':'Finish First Bloom to unlock the grow light'
 $('hint').textContent=msg||hint
@@ -250,6 +258,27 @@ window.writeSave=value=>{
   if(previous)try{localStorage.setItem(saveKey+'-backup',previous)}catch(e){}
   localStorage.setItem(saveKey,value);return true
  }catch(e){return false}
+}
+$('exportsave').onclick=()=>{
+ send('Save')
+ const value=window.readSave();if(!value)return
+ const url=URL.createObjectURL(new Blob([value],{type:'application/json'}))
+ const a=document.createElement('a');a.href=url;a.download='tiny-terrariums-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
+}
+$('restoreSave').onclick=()=>$('backupfile').click()
+$('backupfile').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';if(!file)return
+ try{
+  if(file.size>3500000)throw Error('Backup is too large')
+  const value=await file.text(),d=JSON.parse(value)
+  if(d.version!==3||!Number.isFinite(d.gold)||d.gold<0||!Number.isFinite(d.boost)||!Number.isFinite(d.rate)||!Array.isArray(d.jars)||!d.jars.length||!Number.isInteger(d.slot)||d.slot<0||d.slot>=d.jars.length||!Array.isArray(d.supply)||d.supply.length!==10||!d.supply.every(v=>Number.isFinite(v)&&v>=0)||!d.jars.every(j=>Array.isArray(j.layers)&&j.layers.length===2401&&[j.health,j.age,j.wet,j.coins,j.stamp].every(Number.isFinite)&&Array.isArray(j.springs)&&j.springs.every(v=>Number.isInteger(v)&&v>=0&&v<2401)&&Array.isArray(j.rocks)&&j.rocks.every(r=>Array.isArray(r)&&r.every(v=>Number.isInteger(v)&&v>=0&&v<153664))&&j.layers.every(s=>typeof s==='string'&&s.length<=64&&/^[.srdwcmoap1-8]*$/.test(s))&&Array.isArray(j.items)&&j.items.every(a=>Array.isArray(a)&&all.includes(a[0])&&Number.isInteger(a[1])&&a[1]>=0&&a[1]<2401&&Number.isFinite(a[2]))))throw Error('Unknown or invalid backup')
+  if(!confirm('Restore this backup and replace your active save? Export your current save first if needed.'))return
+  send('Save')
+  if(!window.writeSave(value))throw Error('Browser storage is full')
+  // Do not allow outgoing pagehide to overwrite the imported backup.
+  window.garden=null
+  location.reload()
+ }catch(e){alert(e.message)}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)send('Save')})
 addEventListener('pagehide',()=>send('Save'))

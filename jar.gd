@@ -127,7 +127,8 @@ func _ready():
 		load_path=SAVE+".bak" if FileAccess.file_exists(SAVE+".bak") else SAVE+".tmp" if FileAccess.file_exists(SAVE+".tmp") else "user://jars2.json"
 	var data=null
 	if web:
-		data=JSON.parse_string(str(JavaScriptBridge.get_interface("window").readSave()))
+		var stored=str(JavaScriptBridge.get_interface("window").readSave())
+		if not stored.is_empty():data=JSON.parse_string(stored)
 	if not data is Dictionary and FileAccess.file_exists(load_path):
 		data=JSON.parse_string(FileAccess.get_file_as_string(load_path))
 	if not data is Dictionary and FileAccess.file_exists(SAVE+".bak"):
@@ -147,6 +148,7 @@ func _ready():
 		flow=int(data.get("flow",2))
 		for j in jars:
 			if not j.has("springs"):j["springs"]=[]
+			if not j.has("rocks"):j["rocks"]=[]
 	if jars.is_empty():
 		for s in 4:jars.append(fresh(s))
 		if FileAccess.file_exists("user://jars1.json"):
@@ -156,6 +158,7 @@ func _ready():
 				for j in old.jars:
 					j.stamp=Time.get_unix_time_from_system()
 					j.springs=[]
+					j.rocks=[]
 					j.unlocked=true
 					for a in j.items:
 						a[0]={"Seed":"Maple","Tree":"Maple","Rock":"Pebbles"}.get(a[0],a[0])
