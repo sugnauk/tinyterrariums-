@@ -1,0 +1,115 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tiny Terrariums</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:radial-gradient(ellipse at 50% 43%,#29484a,#101e25 72%);display:grid;place-items:center;height:100dvh;color:#fff3d6;font:500 3.5cqw system-ui;overflow:hidden}
+main{position:relative;width:min(100vw,56.25dvh);aspect-ratio:9/16;container-type:inline-size;box-shadow:0 0 10vw #08132080;font-size:14px}
+canvas,#ui,#load{position:absolute;inset:0;width:100%!important;height:100%!important;outline:none;image-rendering:pixelated;touch-action:none}
+#ui{pointer-events:none;font-size:3.4cqw;background:linear-gradient(#0b222af2,transparent 24%,transparent 74%,#160f1c 99%)}
+button{cursor:pointer;color:inherit;font:inherit;border:0;background:none;padding:0;pointer-events:auto;touch-action:manipulation}
+button:hover,button:focus-visible{color:white;filter:brightness(1.23)}
+header,footer,.row,nav{display:flex;align-items:center;justify-content:space-between}
+header{padding:4.5cqw 5cqw 2cqw}
+h1,h2{margin:0;font:normal 7.2cqw Georgia;letter-spacing:-.28cqw}
+small{font-size:2.65cqw;text-transform:uppercase;letter-spacing:.46cqw;color:#f5cc83;font-weight:700}
+#money,.round,nav,dialog{background:#132a2ef5;border:1px solid #e7c89455;box-shadow:0 .65cqw 1.6cqw #0c111533}
+#money,.round{border-radius:8cqw;display:flex;align-items:center;justify-content:center;gap:1.6cqw;height:9.8cqw;min-width:9.8cqw}
+#money{padding:0 3cqw;font-weight:bold;color:#ffe1a2}
+.coin{width:4cqw;height:4cqw;background:#f6bc51;border:solid .6cqw #ffe09b;box-shadow:0 .55cqw #ac6426;border-radius:50%}
+.row{padding:0 5cqw;gap:2cqw}
+#vitals{margin-right:auto;text-shadow:0 1px 4px #000;font-size:3.35cqw}
+footer{position:absolute;bottom:3cqw;width:100%;padding:0 3cqw;flex-direction:column;gap:1.6cqw}
+nav{width:100%;padding:1.4cqw;border-radius:4cqw}
+nav button{display:grid;place-items:center;gap:.9cqw;width:16%;padding:1.6cqw 0;border-radius:2.8cqw;font-size:3cqw}
+.active{background:#f6d89c;color:#332b22!important}
+svg{width:5.6cqw;height:5.6cqw;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linejoin:round;stroke-linecap:round}
+#tools svg{width:6.4cqw;height:6.4cqw}
+#hint{min-height:4cqw;font-size:3.15cqw;text-shadow:0 1px 3px black;text-align:center}
+#tabs{display:flex;gap:5cqw}
+#tabs button{padding:1.3cqw 0;color:#d8c7b5;font-weight:600;font-size:3.25cqw}
+#tabs .on{color:#ffdc95;box-shadow:0 .5cqw #ffdc95}
+dialog{color:inherit;width:min(90vw,50dvh);border-radius:5cqw;padding:5cqw;font-size:3.7cqw}
+dialog::backdrop{background:#080e19aa;backdrop-filter:blur(4px)}
+dialog button{padding:3cqw 1cqw}
+#list button{display:flex;justify-content:space-between;border-top:1px solid #efd69742;width:100%}
+p{line-height:1.55;color:#d8e6db}
+#load{display:grid;place-content:center;text-align:center;background:#162e32;font:6cqw Georgia;padding:6cqw}
+progress{margin:5cqw auto;accent-color:#f9cc77;width:65cqw}
+[hidden]{display:none!important}
+</style></head>
+<body><main><canvas id="canvas" width="360" height="640" tabindex="0"></canvas>
+<div id="ui"><header><div><small>Tiny Terrariums</small><h1 id="title">Maple Hollow</h1></div>
+<div id="money"><i class="coin"></i><span id="gold">30</span></div><button class="round" id="shelf" aria-label="Jar shelf"></button></header>
+<div class="row"><div id="vitals"></div><button class="round" id="sky" aria-label="Change weather"></button><button class="round" id="audio" aria-label="Toggle sound"></button><button class="round" id="watch" aria-label="Ambient mode"></button></div>
+<footer><div id="hint"></div><div id="tabs"></div><nav id="tools"></nav></footer></div>
+<dialog id="panel"><div class="row"><h2>Your shelf</h2><button onclick="panel.close()">✕</button></div><p>Healthy plants and koi earn coins while their jar is open. Keep roots in soil and moisture between 20% and 90%. Use Mist when dry.</p><div id="list"></div><button id="clear">Empty this jar</button></dialog>
+<div id="load">Tiny Terrariums<progress id="bar"></progress><span id="error"></span></div></main>
+<script src="$GODOT_URL"></script><script>
+const $=id=>document.getElementById(id),paths={
+View:'M3 12Q12 0 21 12Q12 24 3 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
+Sand:'M2 19L10 7Q12 4 14 8L22 19ZM10 14h.2M14 16h.2M12 11h.2',
+Soil:'M2 8L12 3L22 8L12 13ZM2 12L12 17L22 12M2 16L12 21L22 16',
+Water:'M12 2Q-2 20 12 21Q26 20 12 2ZM8 14Q8 17 11 17',
+Gravel:'M3 13L7 10L12 14L10 20H3ZM13 7L17 3L22 7L20 11H15ZM16 16L20 14L22 20H15Z',
+Dig:'M6 15L18 3M14 3L18 7L21 4M9 10L14 15L8 21H3V16Z',
+Seed:'M12 21V13Q11 4 3 6Q3 15 12 13Q12 3 21 3Q22 12 12 13',
+Tree:'M12 21V12M12 16L8 12M12 14L16 10M8 17Q0 17 5 9Q5 3 11 4Q16 0 19 8Q25 17 16 17',
+Cabin:'M2 11L12 3L22 11M5 9V21H19V9M10 21V14H14V21',
+Koi:'M2 12Q9 2 18 12Q9 22 2 12ZM18 12L22 7V17ZM7 11H7.3',
+Rock:'M2 18L5 8L14 4L20 10L22 18ZM5 8L11 11L14 4M11 11L13 18',
+Mist:'M3 7H14Q21 7 17 3M6 12H21M3 17H12Q18 17 15 21',
+Undo:'M3 10L9 4M3 10L9 16M3 10H15Q22 10 20 19',
+shelf:'M2 20H22M3 6H10V17H3ZM14 9H21V17H14ZM3 3H10M14 6H21',
+audio:'M3 9H7L12 5V19L7 15H3ZM16 9Q19 12 16 15M19 6Q24 12 19 18',
+mute:'M3 9H7L12 5V19L7 15H3ZM16 10L21 15M16 15L21 10',
+sky:'M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5',
+watch:'M8 3H3V8M16 3H21V8M8 21H3V16M16 21H21V16M9 8L16 12L9 16Z'}
+const icon=n=>'<svg viewBox="0 0 24 24"><path d="'+paths[n]+'"/></svg>'
+const names=['Maple Hollow','Petal Spring','Sunlit Cove','Frost Cottage'],groups={Terrain:['View','Soil','Sand','Gravel','Water','Dig'],Habitat:['View','Seed','Tree','Rock','Cabin','Koi'],Care:['View','Mist','Undo','Dig']};
+let active='Terrain',tool='View',shelfData=[],current=0,coins=0,ctx
+function send(s){if(window.garden)window.garden(s)}
+function render(){
+$('tabs').innerHTML=Object.keys(groups).map(n=>'<button class="'+(active===n?'on':'')+'" onclick="active=this.textContent;send(\'View\');render()">'+n+'</button>').join('')+'<button onclick="send(\'Undo\')">↶ Undo</button>'
+$('tools').innerHTML=groups[active].map(n=>'<button class="'+(tool===n?'active':'')+'" onclick="send(this.textContent)">'+icon(n)+n+'</button>').join('')
+}
+window.hud=s=>{
+let [i,g,h,w,m,msg,a,data,sky]=JSON.parse(s)
+current=i;coins=g;shelfData=data
+$('load').hidden=true;$('ui').hidden=a;$('title').textContent=names[i];$('gold').textContent=g
+$('vitals').textContent='♥ '+h+'%   ·   Moisture '+w+'%'
+$('sky').innerHTML=icon(['sky','Water','Mist'][sky])
+$('hint').textContent=msg||(m==='View'?'Drag to orbit  ·  Choose a tool to build':groups.Terrain.includes(m)?'Hold on the ground to '+(m==='Dig'?'dig':'pour '+m.toLowerCase()):'Tap the ground to place '+m.toLowerCase())
+if(tool!==m){tool=m;render()}
+}
+render()
+for(let id of ['shelf','sky','audio','watch'])$(id).innerHTML=icon(id==='audio'?'mute':id)
+$('watch').onclick=()=>send('Watch')
+$('sky').onclick=()=>send('Sky')
+$('shelf').onclick=()=>{
+$('list').innerHTML=''
+shelfData.forEach(([open,n,h],i)=>{
+const b=document.createElement('button')
+b.innerHTML='<b>'+names[i]+'</b><span>'+(i===current?'Current':open?(n?h+'% health':'Empty'):'Unlock · 20 coins')+'</span>'
+b.onclick=()=>{if(open||coins>=20){send('jar'+i);$('panel').close()}else b.lastChild.textContent='Need '+(20-coins)+' more'}
+$('list').append(b)})
+$('clear').textContent='Empty this jar';$('panel').showModal()}
+$('clear').onclick=()=>{if($('clear').textContent==='Empty this jar')$('clear').textContent='Confirm empty jar';else{active='Terrain';send('Clear');render();$('panel').close()}}
+$('audio').onclick=async()=>{
+if(!ctx){
+ctx=new AudioContext()
+const buf=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate),arr=buf.getChannelData(0)
+for(let i=0;i<arr.length;i++)arr[i]=(Math.random()-.5)*.24
+const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter()
+filter.frequency.value=600;src.buffer=buf;src.loop=true;src.connect(filter).connect(ctx.destination);src.start()
+setInterval(()=>{if(ctx.state!=='running')return
+const o=ctx.createOscillator(),v=ctx.createGain(),t=ctx.currentTime
+o.frequency.value=[392,523,587,784,880][Math.floor(Math.random()*5)]
+v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(.018,t+.055);v.gain.exponentialRampToValueAtTime(.0001,t+2)
+o.connect(v).connect(ctx.destination);o.start();o.stop(t+2)},3300)
+await ctx.resume()
+}else if(ctx.state==='running')await ctx.suspend();else await ctx.resume()
+$('audio').innerHTML=icon(ctx.state==='running'?'audio':'mute')}
+const config=$GODOT_CONFIG
+new Engine(config).startGame({onProgress:(a,b)=>{if(b){$('bar').max=b;$('bar').value=a}}}).catch(e=>$('error').textContent=String(e))
+</script></body></html>
