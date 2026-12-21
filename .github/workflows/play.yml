@@ -28,9 +28,11 @@ jobs:
         run: |
           mkdir -p build
           godot --headless --import
+          XDG_DATA_HOME="$(mktemp -d)" godot --headless --script tests/construction.gd
           godot --headless --export-release Web build/index.html
           test -s build/index.wasm
           cp catalog.png build/catalog.png
+          sed -i "s/__BUILD__/${GITHUB_SHA:0:7}/g" build/index.html
       - name: Browser smoke test
         run: |
           python3 -m http.server 8127 --directory build --bind 127.0.0.1 &
@@ -43,6 +45,7 @@ jobs:
           path: |
             playtest.png
             garden.png
+            water.png
       - uses: actions/upload-artifact@v4
         with:
           name: tiny-terrariums-web

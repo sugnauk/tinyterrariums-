@@ -41,6 +41,46 @@ var weather=0
 var dirty=false
 
 var drops=Node3D.new()
+const Sim=preload("res://granular.gd")
+var sim=Sim.new()
+var terrain=preload("res://terrain.gd").new()
+var objects=Node3D.new()
+var supply=[0,24000,14000,28000,36000,18000,0,12000,12000,12000]
+const MATERIAL_TO_ID={"Sand":1,"Gravel":2,"Soil":3,"Water":4,"Clay":5,"Compost":7,"Coarse sand":8,"Charcoal":9}
+const TOOLS=["Dig","Rake","Tamper","Drain","Spoon","Spring"]
+var redo=[]
+var opened={}
+var flow=2
+var physics_clock=0.
+var physics_budget=3500
+var mesh_budget=6
+var display_clock=0.
+var save_clock=0.
+var mesh_clock=0.
+var build_time=0
+var zoom=1.
+var last_item_refresh=0.
+var last_hit=-1
+var sim_moves=0
+var spring_clock=0.
+var lid_target=0.
+var lid_pos=0.
+func material_tool():
+	return mode in MATERIAL_TO_ID or mode in TOOLS
+func root_stack(i):
+	return jar.layers[i]
+func foundation(i):
+	var st=jar.layers[i]
+	return st.trim_suffix("w")
+func flush_sim():
+	sim.write_columns(jar.layers)
+	jar.rocks=sim.rocks.duplicate(true)
+func load_sim():
+	sim.load_columns(jar.layers)
+	sim.load_rocks(jar.get("rocks",[]))
+	terrain.reset(sim)
+	terrain.flush(64)
+
 
 func _ready():
 	var bg=CanvasLayer.new()
@@ -55,6 +95,8 @@ func _ready():
 	cam.size=12.8
 	add_child(cam)
 	add_child(world)
+	add_child(terrain)
+	add_child(objects)
 	add_child(drops)
 	add_child(motes)
 	var layer=CanvasLayer.new()
@@ -80,8 +122,12 @@ func _ready():
 		for j in [i-1,i+1,i-N,i+N]:
 			if pos(j).length()<2.91 and j>=0 and j<N*N and abs(pos(j).x-pos(i).x)<.2:
 				neighbours[i].append(j)
-	if FileAccess.file_exists(SAVE):
-		var data=JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	var load_path=SAVE
+	if not FileAccess.file_exists(load_path):load_path=SAVE+".bak" if FileAccess.file_exists(SAVE+".bak") else "user://jars2.json"
+	if FileAccess.file_exists(load_path):
+		var data=JSON.parse_string(FileAccess.get_file_as_string(load_path))
+		if not data is Dictionary and FileAccess.file_exists(SAVE+".bak"):
+			data=JSON.parse_string(FileAccess.get_file_as_string(SAVE+".bak"))
 		if data is Dictionary:
 			jars=data.jars
 			gold=int(data.gold)
@@ -92,6 +138,11 @@ func _ready():
 			boost_slot=int(data.boost_slot)
 			boost_rate=data.rate
 			migrants=data.migrants
+			supply=data.get("supply",supply)
+			opened=data.get("opened",{})
+			flow=int(data.get("flow",2))
+			for j in jars:
+				if not j.has("springs"):j["springs"]=[]
 	if jars.is_empty():
 		for s in 4:jars.append(fresh(s))
 		if FileAccess.file_exists("user://jars1.json"):
@@ -100,6 +151,7 @@ func _ready():
 				migrants=true
 				for j in old.jars:
 					j.stamp=Time.get_unix_time_from_system()
+					j.springs=[]
 					j.unlocked=true
 					for a in j.items:
 						a[0]={"Seed":"Maple","Tree":"Maple","Rock":"Pebbles"}.get(a[0],a[0])
@@ -121,7 +173,7 @@ const ROCKS=["Pebbles","Basalt","Jade","Sandstone","Amethyst","Aquamarine","Quar
 const HOMES=["Cabin","Cottage","Lodge","Tower","Tea house","Porch hut","Mushroom","Windmill"]
 const AQUATIC=["Koi","Goldfish","Tetra","Guppy"]
 const WINGS=["Bee","Butterfly","Ladybird"]
-const SAVE="user://jars2.json"
+const SAVE="user://jars3.json"
 var lid
 var glints=preload("res://glints.gd").new()
 
@@ -141,8 +193,9 @@ func duration(n):
 	return 1800.
 func valid_root(n,stack):
 	if n=="Lily":return stack.ends_with("w")
-	if n in ["Aloe","Cactus"]:return stack.ends_with("s")
-	return stack.ends_with("dd")
+	if n in ["Aloe","Cactus"]:return stack.ends_with("s") or stack.ends_with("a")
+	if stack.length()<2:return false
+	return stack[-1] in ["d","m","o"] and stack[-2] in ["d","m","o","r"]
 func advance(seconds):
 
 	for a in jar.items:
@@ -160,26 +213,40 @@ func fresh(s):
 	var layers=[]
 	layers.resize(N*N)
 	layers.fill("")
-	return {"layers":layers,"items":[],"health":100.,"age":0.,"wet":60.,"unlocked":s<2,"coins":0.,"stamp":Time.get_unix_time_from_system()}
+	return {"layers":layers,"items":[],"health":100.,"age":0.,"wet":60.,"unlocked":s<2,"coins":0.,"stamp":Time.get_unix_time_from_system(),"springs":[],"rocks":[]}
 func open_jar(s):
-	if jar:jar.stamp=Time.get_unix_time_from_system()
+	if jar:
+		flush_sim()
+		jar.stamp=Time.get_unix_time_from_system()
 	slot=s
 	jar=jars[s]
+	if not jar.has("springs"):jar.springs=[]
+	load_sim()
 	previous.clear()
+	redo.clear()
 	clear_drops()
 	mode="View"
 	selected_view=0
 	angle=.28
 	pitch=.292
+	zoom=1.
 	camera()
 	advance(clamp(Time.get_unix_time_from_system()-jar.stamp,0,86400))
 	jar.stamp=Time.get_unix_time_from_system()
-	rebuild()
+	rebuild(true)
 	until=0
 func save():
+	if jar==null:return
+	flush_sim()
 	jar.stamp=Time.get_unix_time_from_system()
-	var f=FileAccess.open(SAVE,FileAccess.WRITE)
-	if f:f.store_string(JSON.stringify({"gold":gold,"slot":slot,"jars":jars,"used":used,"completed":completed,"boost":boost,"boost_slot":boost_slot,"rate":boost_rate,"migrants":migrants}))
+	var data={"version":3,"gold":gold,"slot":slot,"jars":jars,"used":used,"completed":completed,"boost":boost,"boost_slot":boost_slot,"rate":boost_rate,"migrants":migrants,"supply":supply,"opened":opened,"flow":flow}
+	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
+	if f==null:return
+	f.store_string(JSON.stringify(data))
+	f.close()
+	if FileAccess.file_exists(SAVE):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE),ProjectSettings.globalize_path(SAVE+".bak"))
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE+".tmp"),ProjectSettings.globalize_path(SAVE))
 func view():
 	if mode!="View":
 		pitch=.66 if selected_view!=2 else 1.19
@@ -188,12 +255,13 @@ func view():
 	else:pitch=1.19
 	camera()
 func height(i):
-	return jar.layers[i].length()*.082+.18
+	return sim.tops[i]*.082+.18
 func camera():
 	var target=Vector3(0,2.79 if pitch<.62 else 2.1,0)
 	cam.position=target+Vector3(sin(angle)*cos(pitch),sin(pitch),cos(angle)*cos(pitch))*20
+	cam.size=12.8/zoom
 	cam.look_at(target)
-	if is_instance_valid(lid):lid.visible=mode=="View" and pitch<.62
+	lid_target=0. if mode=="View" and pitch<.62 else 1.
 func begin():
 	batches=[[],[],[]]
 func shape(p,size,c,k=0,rot=Vector3.ZERO):
@@ -434,7 +502,8 @@ func vessel():
 	for band in [[6.01,.065,"ffe0a1"],[6.073,.061,"aa5f38"],[6.123,.029,"f5b957"],[6.414,.025,"e28e56"]]:
 		shape(Vector3.UP*band[0],Vector3(6.054,band[1],6.054),band[2],2)
 	finish(lid)
-	lid.visible=mode=="View" and pitch<.62
+	lid.visible=true
+	lid.position=cam.global_basis.x*6.35*lid_pos+Vector3.DOWN*5.92*lid_pos
 func glass(radius,y,h,c,inner=0.):
 	var m=CylinderMesh.new()
 	m.radial_segments=96
@@ -453,35 +522,19 @@ func glass(radius,y,h,c,inner=0.):
 	obj.material_override=mat
 	obj.position.y=y
 	world.add_child(obj)
-func rebuild():
-	for child in world.get_children():child.queue_free()
+func rebuild(full=false):
+	if full:
+		for child in world.get_children():child.queue_free()
+		begin()
+		shape(Vector3(0,.01,0),Vector3(6.15,.19,6.15),"37212b",2)
+		shape(Vector3(0,.105,0),Vector3(6.02,.06,6.02),"dfa25e",2)
+		shape(Vector3(0,.15,0),Vector3(5.95,.07,5.95),"583934",2)
+		finish(world)
+		vessel()
+	for child in objects.get_children():child.queue_free()
 	fish.clear()
 	effects.clear()
-	rng.seed=748
 	begin()
-	shape(Vector3(0,.01,0),Vector3(6.15,.19,6.15),"37212b",2)
-	shape(Vector3(0,.105,0),Vector3(6.02,.06,6.02),"dfa25e",2)
-	shape(Vector3(0,.15,0),Vector3(5.95,.07,5.95),"583934",2)
-	var colors={"d":["794638","8a5037","603634"],"s":["dcaa62","efc77c","eabe72"],"r":["54444a","89787a","655662"],"w":["2a989b","30a0a7","399e9a"]}
-	var water=[]
-	for i in cells:
-		var stack=jar.layers[i]
-		var start=0
-		while start<stack.length():
-			var end=start+1
-			while end<stack.length() and stack[end]==stack[start]:end+=1
-			var p=pos(i)+Vector3.UP*(.18+.041*(start+end))
-			var color=pick(colors[stack[start]])
-			if stack[start]=="w":
-				water.append(i)
-				color=Color(color).lerp(Color("164869"),min(.78,(end-start)*.081))
-			shape(p,Vector3(.121,.082*(end-start),.121),color)
-			start=end
-		var top=pos(i)+Vector3.UP*height(i)
-		if stack.ends_with("d") and jar.health>0:
-			if rng.randf()<.18:shape(top,Vector3(.048,.015,.048),pick(["b88051","492b2a"]))
-		if stack.ends_with("w") and rng.randf()<.065:
-			shape(top,Vector3(.11,.012,.032),"83e2d9")
 	for item in jar.items:
 		var i=int(item[1])
 		rng.seed=i*357+7
@@ -492,7 +545,7 @@ func rebuild():
 		if name_id in ANIMALS:
 			var body=Node3D.new()
 			body.position=p
-			world.add_child(body)
+			objects.add_child(body)
 			fish.append([body,fish.size(),p,name_id])
 		elif name_id in ROCKS:mineral(p,name_id)
 		elif name_id in HOMES:home(p,name_id)
@@ -502,12 +555,11 @@ func rebuild():
 				shape(p+Vector3(side*.074,.14,0),Vector3(.144,.067,.109),"bade61" if side==1 else "65a343",0,Vector3(0,0,side*.48))
 		elif name_id in TREES:tree(p,s,name_id)
 		else:herb(p,s,name_id)
-	finish(world)
+	finish(objects)
 	for f in fish:
 		begin()
 		creature(f[3])
 		finish(f[0])
-	vessel()
 	dirty=false
 func notify(msg):
 	status=msg
@@ -525,9 +577,9 @@ func sync_ui():
 				progress=a[0]+"  "+str(floori(a[2]*100))+"%  ·  "+str(ceili((1.-a[2])*duration(a[0])/60))+" min"
 	if plant and not ready:progress="Fully grown"
 	var tutorial=slot==0 and not completed
-	var step=0 if not jar.layers[1200].ends_with("dd") else 1
-	if plant:step=2
-	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health)]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view]
+	var step=0 if sim.count[2]<50 else 1 if sim.count[3]+sim.count[6]<80 else 2
+	if plant:step=3
+	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health)]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size()]
 	JavaScriptBridge.get_interface("window").hud(JSON.stringify(info))
 func command(args):
 	var cmd=str(args[0])
@@ -535,6 +587,7 @@ func command(args):
 	until=0
 	if cmd.begins_with("jar"):
 		var s=int(cmd.substr(3))
+		if s<0 or s>=jars.size():return
 		if not jars[s].unlocked:
 			if gold<20:
 				notify("Grow a healthy habitat to earn more coins")
@@ -554,13 +607,35 @@ func command(args):
 		angle=.28
 		view()
 	elif cmd=="Bed":
-		remember()
-		for i in cells:
-			if jar.layers[i].is_empty():jar.layers[i]="ddd"
-		dirty=true
-		mode="View"
+		mode="Soil"
 		view()
-		notify("Soil added  ·  Plant a daisy in the centre")
+	elif cmd=="Open":
+		if mode in MATERIAL_TO_ID:
+			opened[mode]=true
+			notify("Ready · Hold over the jar to pour")
+	elif cmd.begins_with("Flow"):
+		flow=clampi(int(cmd.right(1)),1,3)
+	elif cmd.begins_with("Zoom"):
+		zoom=clampf(zoom+float(cmd.substr(4)),.85,1.8)
+		camera()
+	elif cmd=="Reset camera":
+		zoom=1.
+		angle=.28
+		pitch=.292
+		mode="View"
+		camera()
+	elif cmd=="Refill":
+		var m=MATERIAL_TO_ID.get(mode,0)
+		if m>0:
+			if gold>=1:
+				gold-=1
+				supply[m]+=6000
+				notify("Refilled · 6000 grains")
+			else:notify("Refill costs 1 coin")
+	elif cmd=="Redo":
+		if redo.size():
+			previous.append(snapshot())
+			restore(redo.pop_back())
 	elif cmd=="Boost":
 		if not jar.items.any(func(a):return flora(a[0]) and a[2]<1):
 			notify("Plant something first")
@@ -582,29 +657,41 @@ func command(args):
 	elif cmd=="Undo":
 		clear_drops()
 		if previous.size():
-			jar=previous.pop_back()
-			jars[slot]=jar
-			rebuild()
+			redo.append(snapshot())
+			restore(previous.pop_back())
 	elif cmd=="Clear":
 		remember()
 		clear_drops()
+		for m in range(1,mini(supply.size(),sim.count.size())):supply[m]+=sim.count[m]
 		jar=fresh(1)
 		jars[slot]=jar
-		rebuild()
+		load_sim()
+		rebuild(true)
 		mode="View"
 		view()
 	elif cmd=="Mist":
 		jar.wet=min(100.,jar.wet+12)
 		notify("Misted the soil")
 	elif cmd=="Sky":weather=(weather+1)%3
-	else:
+	elif cmd=="View" or cmd in MATERIAL_TO_ID or cmd in TOOLS or cmd in ROCKS or cmd in HOMES or cmd in ANIMALS or flora(cmd):
 		mode=cmd
 		view()
 	save()
 	sync_ui()
+func snapshot():
+	flush_sim()
+	return [jar.duplicate(true),supply.duplicate()]
+func restore(state):
+	jar=state[0]
+	supply=state[1]
+	jars[slot]=jar
+	load_sim()
+	rebuild(true)
 func remember():
-	previous.append(jar.duplicate(true))
-	if previous.size()>12:previous.pop_front()
+	previous.append(snapshot())
+	redo.clear()
+	# Bounded across sessions to prevent a memory spike on mobile.
+	if previous.size()>48:previous.pop_front()
 func clear_drops():
 	for d in drops.get_children():d.queue_free()
 	falling.clear()
@@ -612,12 +699,15 @@ func target_at(screen):
 	var origin=cam.project_ray_origin(screen)
 	var dir=cam.project_ray_normal(screen)
 	var p=origin+dir*((.18-origin.y)/dir.y)
-	for k in 145:
-		var q=p-dir*(7.2-.05*k)
+	for k in 215:
+		var q=p-dir*(10.7-.05*k)
 		var i=index(q)
 		if q.length_squared()-q.y*q.y<8.45 and neighbours.has(i) and q.y<=height(i)+.026:return i
 	return -1
 func _input(event):
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		zoom=clampf(zoom+(.11 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -.11),.85,1.8)
+		camera()
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		pressed=event.pressed
 		point=event.position
@@ -644,26 +734,60 @@ func apply_tool():
 	if i<0:
 		notify("Aim at the ground inside the jar")
 		return
+	flush_sim()
 	var stack=jar.layers[i]
-	if mode in ["Sand","Soil","Water","Gravel","Dig"]:
-		var radius=3 if mode=="Dig" else 4
-		begin()
+	last_hit=i
+	if mode in MATERIAL_TO_ID:
+		if not opened.has(mode):
+			notify("Open the package first")
+			return
+		var m=MATERIAL_TO_ID[mode]
+		var amount=mini(int(supply[m]),[0,18,54,108][flow])
+		if amount<=0:
+			notify("Package empty · Refill in the tools")
+			return
+		var added=sim.batch(i,m,[0,2,3,5][flow],amount,mini(60,max(42,sim.tops[i]+12)))
+		supply[m]-=added
+		if web and added>0:JavaScriptBridge.get_interface("window").pourSound(m)
+		return
+	if mode=="Spring":
+		if not jar.springs.has(i):jar.springs.append(i)
+		else:jar.springs.erase(i)
+		notify("Recirculating spring placed" if jar.springs.has(i) else "Spring removed")
+		return
+	if mode in TOOLS:
+		var radius=1 if mode=="Spoon" else 4
 		for x in range(-radius,radius+1):
 			for z in range(-radius,radius+1):
+				if x*x+z*z>radius*radius:continue
 				var j=i+x+z*N
 				if not neighbours.has(j) or pos(i).distance_to(pos(j))>STEP*radius+.001:continue
-				if mode=="Dig":
-					jar.layers[j]=jar.layers[j].left(-1)
-					jar.items=jar.items.filter(func(a):return int(a[1])!=j)
-					dirty=true
-				elif jar.layers[j].length()<36:
-					shape(pos(j)+Vector3.UP*randf()*.78,Vector3.ONE*.105,{"Sand":"eaba71","Soil":"8a5239","Water":"50bfc9","Gravel":"80727a"}[mode])
-		if mode!="Dig":
-			var node=Node3D.new()
-			drops.add_child(node)
-			node.position.y=5.4
-			finish(node)
-			falling.append([node,time,i,{"Sand":"s","Soil":"d","Water":"w","Gravel":"r"}[mode],height(i)])
+				var m=sim.surface(j)
+				if m==0:continue
+				if mode=="Drain" and m!=Sim.WATER:continue
+				if mode in ["Dig","Spoon","Drain"]:
+					if m>=10:
+						if mode=="Dig":sim.remove_rock(j)
+						continue
+					if sim.dig(j):supply[m]+=1
+					if mode=="Dig":jar.items=jar.items.filter(func(a):return int(a[1])!=j)
+				elif mode=="Rake" and m<10:
+					for k in sim.horizontal(j):
+						if sim.tops[k]+1<sim.tops[j] and sim.add(k,sim.tops[k],m):
+							sim.dig(j)
+							break
+				elif mode=="Tamper" and m in [1,3,6,7,8]:
+					var top=sim.tops[j]-1
+					for h in top:
+						if sim.grid[j+h*Sim.PLANE]==0:
+							sim.swap(j+top*Sim.PLANE,j+h*Sim.PLANE)
+							break
+		dirty=true
+		return
+	if mode in ROCKS:
+		if sim.rock(i,ROCKS.find(mode)):
+			notify(mode+" dropped")
+		else:notify("Choose more open space")
 		return
 	if jar.items.size()>=72:
 		notify("Jar full · Dig to remove an object")
@@ -691,22 +815,17 @@ func apply_tool():
 		view()
 		pressed=false
 	sync_ui()
-func settle():
-	var changed=false
-	for i in cells:
-		var a=jar.layers[i]
-		if a.is_empty():continue
-		var m=a[-1]
-		var lower=i
-		for j in neighbours[i]:
-			if jar.layers[j].length()<jar.layers[lower].length():lower=j
-		if a.length()-jar.layers[lower].length()>(1 if m=="w" else 2 if m=="s" else 3):
-			jar.layers[i]=a.left(-1)
-			if m!="w" and jar.layers[lower].ends_with("w"):
-				jar.layers[lower]=m+jar.layers[lower]
-			else:jar.layers[lower]+=m
-			changed=true
-	return changed
+func circulate():
+	# Recirculate an actual water cell from the lowest reservoir to each spring.
+	for source in jar.springs:
+		var best=-1
+		var lowest=Sim.H
+		for p in cells:
+			if sim.surface(p)==Sim.WATER and sim.tops[p]<lowest and p!=int(source):
+				best=p
+				lowest=sim.tops[p]
+		if best>=0 and sim.tops[int(source)]<Sim.H-2:
+			if sim.add(int(source),sim.tops[int(source)]+2,Sim.WATER):sim.dig(best)
 func ecology():
 	jar.age+=1
 	var life=0
@@ -723,7 +842,7 @@ func ecology():
 			elif jar.wet<20:risk="Dry roots  ·  Use Mist"
 			elif jar.wet>90:risk="Too wet  ·  Switch to clear skies"
 	if life and jar.health>0:
-		jar.wet=clampf(jar.wet+(.021 if weather==1 else -.042 if jar.wet>90 else -.004),0,100)
+		jar.wet=clampf(jar.wet+(.021 if weather==1 else -.042 if jar.wet>90 else -.004)+min(.035,sim.count[4]*.000004),0,100)
 		jar.health=clampf(jar.health+(.2 if risk=="" else -.18),0,100)
 		if risk!="":notify(risk)
 		elif jar.health>=70:
@@ -758,17 +877,37 @@ func _process(dt):
 	if ambient:
 		angle+=dt*.075
 		camera()
-	if pressed and mode in ["Soil","Sand","Gravel","Water","Dig"] and time-last>.115:apply_tool()
-	for d in falling.duplicate():
-		d[0].position.y=5.4-34*pow(time-d[1],2)
-		if d[0].position.y<=d[4]:
-			for j in cells:
-				if pos(j).distance_to(pos(d[2]))<.481 and jar.layers[j].length()<36:
-					jar.layers[j]+=d[3]
-			d[0].queue_free()
-			falling.erase(d)
-			if falling.is_empty() and not pressed:save()
+	if pressed and material_tool() and mode!="Spring" and time-last>.12:apply_tool()
+	physics_clock+=dt
+	spring_clock+=dt
+	if spring_clock>.23:
+		spring_clock=0.
+		if jar.springs.size():
+			for k in 5:circulate()
+	if physics_clock>=.05:
+		physics_clock=0.
+		sim_moves=sim.tick(physics_budget)
+		if sim.time_us>9000:physics_budget=maxi(900,physics_budget-250)
+		elif sim.time_us<3500:physics_budget=mini(5000,physics_budget+100)
+		flush_sim()
+		if time-last_item_refresh>.7 and jar.items.size() and sim_moves>0:
+			last_item_refresh=time
 			dirty=true
+	mesh_clock+=dt
+	if mesh_clock>=.085:
+		mesh_clock=0.
+		terrain.flush(mesh_budget)
+		if terrain.build_us>10000:mesh_budget=maxi(1,mesh_budget-1)
+		elif terrain.build_us<3500:mesh_budget=mini(8,mesh_budget+1)
+	if is_instance_valid(lid):
+		lid_pos=move_toward(lid_pos,lid_target,dt*2.8)
+		lid.position=cam.global_basis.x*6.35*lid_pos+Vector3.DOWN*5.92*lid_pos
+		lid.rotation.z=-.12*sin(lid_pos*PI)
+		lid.visible=true
+	save_clock+=dt
+	if save_clock>=12.:
+		save_clock=0.
+		save()
 	animate_animals()
 	glints.queue_redraw()
 	tick+=dt
@@ -778,11 +917,7 @@ func _process(dt):
 		if time-last_eco>=1:
 			last_eco=time
 			ecology()
-		if dirty:
-			for step in 6:
-				if not settle():break
-			rebuild()
-			dirty=settle()
+		if dirty:rebuild()
 		particles()
 		room.clock=time
 		room.night=.5-.5*cos(time*.0052)

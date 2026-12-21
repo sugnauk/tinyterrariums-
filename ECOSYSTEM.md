@@ -1,0 +1,2 @@
+# Ecology
+Legacy plant growth (10 min daisy/moss/toadstool, 30 min most plants, 2 h trees) and moisture/health are preserved. Soil, compost and mud support roots; lilies require water; desert plants require sand. Healthy habitat grows while away, up to a day. First bloom awards coins and unlocks grow light. Animals presently use simple animated paths with habitat checks; local temperature, nutrition, roots, breeding and autonomous behaviour are planned.

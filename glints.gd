@@ -9,11 +9,12 @@ func _draw():
 	var bottom=cam.unproject_position(Vector3.UP*.17)
 	var top=cam.unproject_position(Vector3.UP*5.92)
 	var w=cam.unproject_position(right*r).x-180
+	var fade=.28 if game.mode!="View" else 1.
 	var bright=Color("dcfcff",.84)
 	for side in [-1,1]:
 		for k in 12:
 			var x=round((w-k)*side)+180
-			var c=Color("9feaff",(.62 if k<2 else .27 if k<5 else .115)*(1.-sin(pitch)*.62))
+			var c=Color("9feaff",(.62 if k<2 else .27 if k<5 else .115)*(1.-sin(pitch)*.62)*fade)
 			draw_line(Vector2(x,top.y),Vector2(x,bottom.y),c,1)
 		for k in [7,11,18]:
 			var x=180+(w-k)*side
@@ -21,7 +22,7 @@ func _draw():
 			for segment in [[.21,.44],[.46,.49],[.7,.83]]:
 				var a=lerp(top.y,bottom.y,segment[0])+bias
 				var b=lerp(top.y,bottom.y,segment[1])+bias
-				if pitch<.81:draw_rect(Rect2(x,a,2 if k==7 else 1,b-a),Color("f2ffff",.68 if k==7 else .34))
+				if pitch<.81:draw_rect(Rect2(x,a,2 if k==7 else 1,b-a),Color("f2ffff",(.68 if k==7 else .34)*fade))
 		for h in [.11,.62]:
 			var p=Vector2(round(180+side*(w-6)),round(lerp(top.y,bottom.y,h)))
 			for k in 7:draw_circle(p,10-k,Color("aeeaff",.055))
@@ -33,7 +34,8 @@ func _draw():
 			var q=t+PI/150.
 			var c=Color("d6ffff",.56+.37*cos(t*5)) if o==top else Color("affaff",.42)
 			draw_line(o+Vector2(cos(t),sin(t)*sin(pitch))*w,o+Vector2(cos(q),sin(q)*sin(pitch))*w,c,1)
-	if not game.lid.visible:return
+	package()
+	if not game.lid.visible or game.lid_pos>.05:return
 	var last
 	for k in 101:
 		var a=k*PI/100.
@@ -44,3 +46,21 @@ func _draw():
 		if k%4==2:
 			for j in 6:draw_circle(p,9-j,Color("ffae39",.072))
 			draw_rect(Rect2(p-Vector2(1,1),Vector2(3,4)),Color("ffef9c"))
+func package():
+	if not game.mode in game.MATERIAL_TO_ID:return
+	if game.pressed==false:return
+	var mat=game.MATERIAL_TO_ID[game.mode]
+	if not game.opened.has(game.mode):return
+	var p=game.point
+	var a=Vector2(clamp(p.x-22,16,320),clamp(p.y-74,90,485))
+	draw_set_transform(a,-.61)
+	var color=Color("c9a16c") if mat!=4 else Color("508d9b")
+	var pts=PackedVector2Array([Vector2(-21,-28),Vector2(15,-28),Vector2(21,-14),Vector2(19,20),Vector2(-16,22),Vector2(-22,8)])
+	draw_colored_polygon(pts,Color("382a31"))
+	draw_colored_polygon(PackedVector2Array([Vector2(-19,-25),Vector2(13,-25),Vector2(19,-14),Vector2(17,17),Vector2(-15,19),Vector2(-19,7)]),color)
+	draw_rect(Rect2(-15,-8,30,19),Color("e6d7aa"))
+	draw_rect(Rect2(-15,-7,30,3),Color(game.Sim.COLORS[mat]))
+	draw_rect(Rect2(-13,1,26,3),Color("684d40"))
+	for i in 5:
+		draw_rect(Rect2(-15+6*i,-24,4,5),Color("3d2a26"))
+	draw_set_transform(Vector2.ZERO)

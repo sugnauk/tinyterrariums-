@@ -66,13 +66,30 @@ em{font:600 2.62cqw system-ui;background:#436462;color:#fff4cd;padding:.22cqw .8
 #camera:after{content:'◉';font-size:6cqw}
 #panel p{font-size:3.4cqw}
 #list button{font-size:3.5cqw}
+#package{position:absolute;top:33cqw;left:3cqw;right:3cqw;display:flex;align-items:center;gap:2cqw;background:#14292eea;border:1px solid #e8c78e55;border-radius:3cqw;padding:2cqw;pointer-events:auto}
+#package i{display:grid;place-items:center;width:10cqw;height:12cqw;background:linear-gradient(105deg,#67432d,#d3ae7c 43%,#9b7049);clip-path:polygon(12% 0,87% 0,100% 24%,94% 100%,3% 100%,0 20%);color:#453025;font-size:5cqw;font-style:normal}
+#packinfo{flex:1;display:grid;gap:.6cqw}
+#quantity{font-size:2.9cqw;color:#b6d9ca}
+#opener{background:#e9c488;color:#372a21;padding:2cqw 2.3cqw;font-weight:bold;border-radius:2cqw}
+#flow{display:flex;gap:.4cqw}
+#flow button{padding:1.3cqw;border-radius:1.1cqw;background:#314a45}
+#flow button.on{background:#f6d89c;color:#362d25}
+#tools{flex-wrap:wrap;gap:1cqw}
+#tools button{flex:1 1 14%}
+#tools button span{font-size:2.85cqw}
+#telemetry{font-size:2.9cqw;font-family:monospace;color:#c1d5c7;line-height:1.6;margin-top:3cqw}
+#stats{position:absolute;right:3cqw;bottom:33cqw;padding:1.4cqw 2cqw;background:#152d32b8;font-size:2.8cqw;border-radius:2cqw}
+#version{font-size:2.45cqw;color:#bbd1bd;letter-spacing:.1cqw}
+#progress{top:31cqw}
+#package:not([hidden])~#progress{top:49cqw}
+#hint{max-width:100%;line-height:1.3}
 </style></head>
 <body><main><canvas id="canvas" width="360" height="640" tabindex="0"></canvas>
 <div id="ui"><header><div><small>Tiny Terrariums</small><h1 id="title">First Bloom</h1></div>
 <div id="money"><i class="coin"></i><span id="gold">30</span></div><button class="round" id="shelf" aria-label="Jar shelf"></button></header>
 <div class="row"><div id="vitals"></div><button class="round" id="camera" aria-label="Camera angle"></button><button class="round" id="sky" aria-label="Change weather"></button><button class="round" id="audio" aria-label="Toggle sound"></button><button class="round" id="watch" aria-label="Ambient mode"></button></div>
-<div id="progress" hidden></div><footer><div id="hint"></div><div id="tabs"></div><nav id="tools"></nav></footer></div>
-<dialog id="picker"><div class="row"><h2>Collection</h2><button aria-label="Close" onclick="$('picker').close()">✕</button></div><div id="categories"></div><div id="grid"></div></dialog><dialog id="panel"><div class="row"><h2>Your shelf</h2><button onclick="panel.close()">✕</button></div><p>Healthy plants and animals earn coins in the open jar. Plants keep growing while you’re away. Keep moisture at 20–90%. Use Mist when dry. First Bloom includes a free 30× Sunbeam for 20 seconds.</p><div id="list"></div><button id="clear">Empty this jar</button></dialog>
+<div id="package" hidden><i id="bag">✳</i><div id="packinfo"><b id="packname"></b><span id="quantity"></span></div><button id="opener">Open</button><div id="flow" hidden><button aria-label="Fine flow" onclick="send('Flow1')">I</button><button aria-label="Regular flow" onclick="send('Flow2')">II</button><button aria-label="Wide flow" onclick="send('Flow3')">III</button></div></div><div id="stats" hidden></div><div id="progress" hidden></div><footer><div id="hint"></div><div id="tabs"></div><nav id="tools"></nav></footer></div>
+<dialog id="picker"><div class="row"><h2>Collection</h2><button aria-label="Close" onclick="$('picker').close()">✕</button></div><div id="categories"></div><div id="grid"></div></dialog><dialog id="panel"><div class="row"><h2>Your shelf</h2><button onclick="panel.close()">✕</button></div><p>Healthy plants and animals earn coins in the open jar. Plants keep growing while you’re away. Keep moisture at 20–90%. Use Mist when dry. First Bloom includes a free 30× Sunbeam for 20 seconds.</p><div id="list"></div><button id="clear">Empty this jar</button><p id="telemetry"></p><small id="version">Construction update · __BUILD__</small></dialog>
 <div id="load">Tiny Terrariums<progress id="bar"></progress><span id="error"></span></div></main>
 <script src="$GODOT_URL"></script><script>
 const $=id=>document.getElementById(id),paths={
@@ -99,8 +116,10 @@ const names=['First Bloom','Petal Spring','Sunlit Cove','Frost Cottage','Maple H
 const tabs={Trees:['Maple','Cherry','Oak','Pine','Ginkgo','Jacaranda'],Plants:['Daisy','Tulip','Lavender','Sunflower','Fern','Moss','Toadstool','Cactus','Lily','Aloe','Cosmos','Reeds'],Animals:['Koi','Goldfish','Tetra','Guppy','Rabbit','Fox','Frog','Bee','Butterfly','Snail','Turtle','Ladybird'],Stones:['Pebbles','Basalt','Jade','Sandstone','Amethyst','Aquamarine','Quartz','Cairn'],Homes:['Cabin','Cottage','Lodge','Tower','Tea house','Porch hut','Mushroom','Windmill']}
 const all=Object.values(tabs).flat()
 let active='Start',tool='View',shelfData=[],current=0,coins=0,ctx,step=0,used=false,boost=0,completed=false,category='Plants',previous='',progress='',choice='Daisy'
-const labels={Bed:'Add soil',Boost:'Sunbeam',Camera:'Angle',Undo:'Undo'}
-const groups={Start:['View','Bed','Daisy','Boost'],Terrain:['View','Soil','Sand','Gravel','Water','Dig'],Care:['View','Mist','Boost','Camera','Undo']}
+const labels={Boost:'Sunbeam',Camera:'Angle',Undo:'Undo'}
+const groups={Start:['View','Gravel','Soil','Daisy','Boost'],Terrain:['View','Sand','Gravel','Soil','Water','Clay','Compost','Coarse sand','Charcoal'],Tools:['View','Spoon','Dig','Rake','Tamper','Drain','Spring','Undo','Redo'],Care:['View','Mist','Boost','Camera','Reset camera']}
+const fallback={Clay:'Soil',Compost:'Soil','Coarse sand':'Sand',Charcoal:'Rock',Spoon:'Dig',Rake:'Dig',Tamper:'Gravel',Drain:'Water',Spring:'Water',Redo:'Undo','Reset camera':'watch'}
+let metrics='',selectedMaterial=0,opened=false,flow=2,bagSupply=[]
 function send(s){if(window.garden)window.garden(s)}
 function thumb(n){
  const i=all.indexOf(n)
@@ -127,31 +146,42 @@ function catalog(){
 }
 function render(){
  $('tabs').replaceChildren();$('tools').replaceChildren()
- for(const n of ['Start','Terrain','Collection','Care']){
+ for(const n of ['Start','Terrain','Tools','Collection','Care']){
  if(n==='Start'&&(current!==0||completed))continue
- button(n,()=>{if(n==='Collection')catalog();else{active=n;send('View');render()}},'tabs',n==='Collection'?'Collection <em>46</em>':n,active===n||(active==='Place'&&n==='Collection')?'on':'')
+ button(n,()=>{if(n==='Collection')catalog();else{active=n;send('View');render()}},'tabs',n,active===n||(active==='Place'&&n==='Collection')?'on':'')
  }
  button('Undo',()=>send('Undo'),'tabs','↶')
  let options=active==='Place'?['View',choice,'Browse','Dig','Camera']:groups[active]
  for(const n of options){
  const label=n==='Boost'?(boost?boost+'s':used||completed||current!==0?'Light':'Sunbeam'):labels[n]||n
- const pic=all.includes(n)?thumb(n):icon(({Bed:'Soil',Boost:'sky',Camera:'watch',Browse:'shelf'})[n]||n)
- const next=active==='Start'&&((step===0&&n==='Bed')||(step===1&&n==='Daisy')||(step===2&&!used&&n==='Boost'))
+ const pic=all.includes(n)?thumb(n):icon(({Bed:'Soil',Boost:'sky',Camera:'watch',Browse:'shelf'})[n]||fallback[n]||n)
+ const next=active==='Start'&&((step===0&&n==='Gravel')||(step===1&&n==='Soil')||(step===2&&n==='Daisy')||(step===3&&!used&&n==='Boost'))
  const b=button(label,()=>n==='Browse'?catalog():send(n),'tools',pic+'<span>'+label+'</span>',(tool===n?'active ':'')+(next?'next':''))
  if(n==='Boost')b.id='boostButton'
- if(n==='Bed'&&step>0)b.disabled=true
- if(n==='Boost'&&(boost>0||(!completed&&(current!==0||used||step<2))))b.disabled=true
+ if(n==='Boost'&&(boost>0||(!completed&&(current!==0||used||step<3))))b.disabled=true
  }
 }
 window.hud=s=>{
-let [i,g,h,w,m,msg,a,data,sky,pr,tutorial,st,u,bt,done,view]=JSON.parse(s)
+let [i,g,h,w,m,msg,a,data,sky,pr,tutorial,st,u,bt,done,view,sup,mat,isOpen,rate,units,act,physics,mesh,fps,springs]=JSON.parse(s)
 if(current!==i||active==='Start'&&!tutorial)active=tutorial?'Start':'Terrain'
 current=i;coins=g;shelfData=data;step=st;used=u;boost=bt;completed=done;tool=m;progress=pr
 $('load').hidden=true;$('ui').hidden=a;$('title').textContent=names[i];$('gold').textContent=g
 $('vitals').textContent='♥ '+h+'%   ·   Moisture '+w+'%'
 $('sky').innerHTML=icon(['sky','Water','Mist'][sky])
+bagSupply=sup;selectedMaterial=mat;opened=isOpen;flow=rate
+$('package').hidden=!mat
+$('packname').textContent=m==='Water'?'Water jug':m+' bag'
+$('quantity').textContent=mat?(sup[mat].toLocaleString()+' grains remaining'):''
+$('opener').hidden=isOpen&&sup[mat]>0
+$('opener').textContent=isOpen?'Refill · 1 coin':m==='Water'?'Uncork':'Tear open'
+$('flow').hidden=!isOpen
+Array.from($('flow').children).forEach((b,i)=>b.classList.toggle('on',rate===i+1))
+metrics=fps+' FPS · '+units.toLocaleString()+' occupied cells · '+act.toLocaleString()+' awake<br>Physics '+(physics/1000).toFixed(2)+' ms · Mesh '+(mesh/1000).toFixed(2)+' ms · '+springs+' springs'
+$('telemetry').innerHTML=metrics
 let hint=m==='View'?'Drag to orbit  ·  Tap the camera to change angle':groups.Terrain.includes(m)?'Hold on the ground to '+(m==='Dig'?'dig':'pour '+m.toLowerCase()):'Tap to place '+m+'  ·  '+habitat(m)
-if(active==='Start')hint=step===0?'1 / 3   ·   Add a bed of soil':step===1?(m==='Daisy'?'Tap the soil to plant your daisy':'2 / 3   ·   Select the daisy'):(used?'Watch your first seed grow':'3 / 3   ·   Try a free 30× Sunbeam or let it grow')
+if(active==='Start')hint=step===0?'Pour a little gravel for drainage':step===1?'Pour soil over the gravel':step===2?'Plant a daisy in the soil':(used?'Watch your first seed grow':'Try a free Sunbeam or let your seed grow')
+if(mat)hint=isOpen?'Hold over the jar to pour · Drag to spread':'Open the package, then hold over the jar'
+if(active==='Tools'&&!mat&&m!=='View')hint=({Spring:'Tap elevated ground to recirculate water · Tap again to remove',Drain:'Hold over water to recover it',Rake:'Hold to level terrain',Tamper:'Hold to compact substrate',Spoon:'Recover small quantities',Dig:'Hold to excavate'})[m]||hint
 if(active==='Care')hint=completed?'Grow light  ·  3 coins for 5× growth over 60s':'Finish First Bloom to unlock the grow light'
 $('hint').textContent=msg||hint
 $('progress').textContent=pr+(bt?'   ·   Boost '+bt+'s':'')
@@ -160,6 +190,7 @@ const state=[i,m,st,u,bt>0,done,active].join()
 if(previous!==state){render();previous=state}
 if(bt>0&&$('boostButton'))$('boostButton').querySelector('span').textContent=bt+'s'
 }
+$('opener').onclick=()=>send(opened?'Refill':'Open')
 $('camera').innerHTML=icon('watch')
 $('camera').onclick=()=>send('Camera')
 render()
@@ -190,6 +221,20 @@ o.connect(v).connect(ctx.destination);o.start();o.stop(t+2)},3300)
 await ctx.resume()
 }else if(ctx.state==='running')await ctx.suspend();else await ctx.resume()
 $('audio').innerHTML=icon(ctx.state==='running'?'audio':'mute')}
+window.pourSound=m=>{
+ if(!ctx||ctx.state!=='running')return
+ const length=Math.floor(ctx.sampleRate*.10),b=ctx.createBuffer(1,length,ctx.sampleRate),data=b.getChannelData(0)
+ for(let i=0;i<length;i++)data[i]=(Math.random()-.5)*(1-i/length)*.12
+ const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter();src.buffer=b;filter.type='bandpass';filter.frequency.value=m===4?1100:m===2?1900:750;filter.Q.value=.6;src.connect(filter).connect(ctx.destination);src.start()
+}
+let fingers=new Map(),pinch=0
+$('canvas').addEventListener('pointerdown',e=>{if(e.pointerType==='touch')fingers.set(e.pointerId,[e.clientX,e.clientY])})
+$('canvas').addEventListener('pointermove',e=>{
+ if(!fingers.has(e.pointerId))return
+ fingers.set(e.pointerId,[e.clientX,e.clientY])
+ if(fingers.size===2){const [a,b]=[...fingers.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)send('Zoom'+((d-pinch)/180));pinch=d}
+})
+for(const e of ['pointerup','pointercancel'])$('canvas').addEventListener(e,event=>{fingers.delete(event.pointerId);pinch=0})
 const config=$GODOT_CONFIG
 if(!document.createElement('canvas').getContext('webgl2')){
  $('bar').hidden=true
