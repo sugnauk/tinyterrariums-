@@ -4,3 +4,7 @@
 - Automated headless checks (including v2 save migration): gravity, sand/water conservation, cavity collapse, rock displacement, spring recirculation, communicating reservoirs, material inventory and undo/redo, save roundtrip.
 - Performance: CPU benchmark `tests/benchmark.gd` stress run (2424 cells) measured physics p95 12.1ms and mesh p95 16.8ms on the development executor. These are separate CPU measurements, not phone FPS. Time budgets reduce spikes but larger scenes need further profiling. Chunk meshes, adaptive active-cell and mesh budgets, runtime telemetry in shelf panel.
 - Manual Godot screenshots captured of blank jar, a manually prepared pond and pouring. Browser workflow captures actual touch playtest and gates publishing.
+
+## Living garden
+- Phase 5–6 first pass: real-time species timings, seed packets, growth stages, individual health, substrate-connected roots, pruning, light and local inspection, offline health protection and persistent environmental data.
+- Headless ecology regression tests: normal growth, connected roots, tutorial acceleration, stress/recovery, online death, offline protection, stocking and save migration.

@@ -6,3 +6,6 @@
 - Rendering is low-resolution with stylised highlights, but no final subpixel camera pipeline, depth-aware selective outlines, or measured phone FPS yet.
 - Current construction sandbox intentionally exposes the wider legacy catalogue for testing. Full unlock-based onboarding and workshop economy are pending.
 - Browser export requires WebGL 2. Native mobile builds and store deployment remain pending.
+
+- Ecology is a simplified local substrate sample model; humidity and nutrients are aggregated approximations rather than full diffusion. Roots are visualized in the inspection panel rather than through opaque terrain. Pruning trims growth percentage rather than individual branch topology.
+- Rain and mist influence moisture but are not added as physical water cells. Fish habitat and oxygen quality need further per-reservoir refinement.

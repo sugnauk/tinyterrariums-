@@ -7,3 +7,8 @@
 - Versioned saves, backup, migration, browser localStorage backup, export and restore, headless simulation and mobile-browser test, build version.
 ## v2 First Bloom
 Empty first jar, slower growth, 46 selectable models and revamped glass/wooden lid.
+
+## Living garden
+- Species-specific germination and maturation; Nature's Touch accelerates tutorial only.
+- Local connected roots, plant/animal health, moisture, air humidity, temperature, fertility, oxygen, quality, light, pruning and inspection.
+- Offline ecology bounded to three days and safeguarded from irreversible death.

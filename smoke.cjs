@@ -1,7 +1,7 @@
 const {chromium}=require('playwright-core');
 const {PNG}=require('pngjs');
 (async()=>{
- const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
+ const browser=await chromium.launch({...(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{channel:'chrome'}),args:['--enable-unsafe-swiftshader']});
  try{
   const page=await browser.newPage({viewport:{width:405,height:720},hasTouch:true});
   page.setDefaultTimeout(45000);
@@ -23,7 +23,21 @@ const {PNG}=require('pngjs');
   }
   await pour('Gravel',[201,427],6);
   await pour('Soil',[201,427],8);
+  await tap('Daisy');
+  await tap('Open seeds');
+  await page.touchscreen.tap(201,427);
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tiny-terrariums-v3')).jars[0].items.some(a=>a[0]==='Daisy'));
   await page.screenshot({path:'garden.png'});
+  await page.tap('#vitals');
+  await page.waitForSelector('#healthPanel[open]');
+  if(!await page.getByText('Water oxygen',{exact:true}).isVisible())throw Error('Habitat diagnostics missing');
+  await tap('Close health');
+  await tap('Care');
+  await tap('Inspect');
+  await page.touchscreen.tap(201,427);
+  await page.waitForSelector('#diagnosis:visible');
+  await page.screenshot({path:'inspection.png'});
+  await tap('View');
   await tap('Terrain');
   await pour('Water',[267,449],6);
   await tap('View');

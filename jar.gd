@@ -41,6 +41,10 @@ var weather=0
 var dirty=false
 
 var drops=Node3D.new()
+const Eco=preload("res://ecology.gd")
+var inspect_data={}
+var seed_open={}
+var plant_health=100.
 const Sim=preload("res://granular.gd")
 var sim=Sim.new()
 var terrain=preload("res://terrain.gd").new()
@@ -174,7 +178,7 @@ func pos(i):
 func index(p):
 	return roundi(p.x/STEP)+R+N*(roundi(p.z/STEP)+R)
 const TREES=["Maple","Cherry","Oak","Pine","Ginkgo","Jacaranda"]
-const PLANTS=["Daisy","Tulip","Lavender","Sunflower","Fern","Moss","Toadstool","Cactus","Lily","Aloe","Cosmos","Reeds"]
+const PLANTS=["Daisy","Tulip","Lavender","Sunflower","Fern","Moss","Toadstool","Cactus","Lily","Aloe","Cosmos","Reeds","Grass"]
 const ANIMALS=["Koi","Goldfish","Tetra","Guppy","Rabbit","Fox","Frog","Bee","Butterfly","Snail","Turtle","Ladybird"]
 const ROCKS=["Pebbles","Basalt","Jade","Sandstone","Amethyst","Aquamarine","Quartz","Cairn"]
 const HOMES=["Cabin","Cottage","Lodge","Tower","Tea house","Porch hut","Mushroom","Windmill"]
@@ -193,29 +197,19 @@ var completed=false
 var selected_view=0
 var migrants=false
 func flora(n):
-	return n in TREES or n in PLANTS
+	return Eco.SPECIES.has(n)
 func duration(n):
-	if n in TREES:return 7200.
-	if n in ["Daisy","Moss","Toadstool"]:return 600.
-	return 1800.
+	return Eco.duration(n)
 func valid_root(n,stack):
-	if n=="Lily":return stack.ends_with("w")
-	if n in ["Aloe","Cactus"]:return stack.ends_with("s") or stack.ends_with("a")
-	if stack.length()<2:return false
-	return stack[-1] in ["d","m","o"] and stack[-2] in ["d","m","o","r"]
-func advance(seconds):
-
-	for a in jar.items:
-		if not flora(a[0]) or a[2]>=1:continue
-		if not valid_root(a[0],jar.layers[int(a[1])]) or jar.wet<20 or jar.wet>90:continue
-		var old=a[2]
-		a[2]=min(1.,old+seconds/duration(a[0]))
-		if floor(old*40)!=floor(a[2]*40):dirty=true
-		if a[2]>.99999:a[2]=1.
-		if a[2]>=1 and slot==0 and not completed:
-			completed=true
-			gold+=5
-			notify("First bloom  ·  +5 coins  ·  Grow light unlocked")
+	return Eco.root_ok(n,stack)
+func evaluate_ecology(seconds:float,rate:float=1.,offline:bool=false):
+	var result=Eco.step(jar,seconds,slot,weather,rate,offline)
+	if result.changed:dirty=true
+	if result.matured and slot==0 and not completed:
+		completed=true
+		gold+=5
+		notify("First bloom · +5 coins · Grow light unlocked")
+	return result
 func fresh(s):
 	var layers=[]
 	layers.resize(N*N)
@@ -229,6 +223,9 @@ func open_jar(s):
 	jar=jars[s]
 	if not jar.has("springs"):jar.springs=[]
 	load_sim()
+	Eco.ensure(jar)
+	inspect_data={}
+	weather=int(jar.get("weather",0))
 	previous.clear()
 	redo.clear()
 	clear_drops()
@@ -238,7 +235,13 @@ func open_jar(s):
 	pitch=.292
 	zoom=1.
 	camera()
-	advance(clamp(Time.get_unix_time_from_system()-jar.stamp,0,86400))
+	var remaining=clampf(Time.get_unix_time_from_system()-jar.stamp,0,259200)
+	# Bounded coarse steps for offline growth; critical health is protected.
+	if not jar.items.is_empty():
+		while remaining>0.:
+			var dt=minf(remaining,1800.)
+			evaluate_ecology(dt,1.,true)
+			remaining-=dt
 	jar.stamp=Time.get_unix_time_from_system()
 	rebuild(true)
 	until=0
@@ -246,6 +249,7 @@ func save():
 	if jar==null:return
 	flush_sim()
 	jar.stamp=Time.get_unix_time_from_system()
+	jar.weather=weather
 	var data={"version":3,"gold":gold,"slot":slot,"jars":jars,"used":used,"completed":completed,"boost":boost,"boost_slot":boost_slot,"rate":boost_rate,"migrants":migrants,"supply":supply,"opened":opened,"flow":flow}
 	var payload=JSON.stringify(data)
 	if web and JavaScriptBridge.get_interface("window").writeSave(payload):return
@@ -310,7 +314,7 @@ func tree(p,s,kind):
 	var style=TREES.find(kind)
 	var pal=palettes[style]
 	var pine=kind=="Pine"
-	var trunk=[Vector3.ZERO,Vector3(-.19,.66,0),Vector3(-.03,1.32,.05),Vector3(.28,1.94,0),Vector3(.23,2.83,0)]
+	var trunk=[Vector3.ZERO,Vector3(-.19+randf2()*.08,.66,randf2()*.09),Vector3(-.03+randf2()*.13,1.32,.05),Vector3(.28+randf2()*.1,1.94,randf2()*.1),Vector3(.23,2.83,0)]
 	for j in 4:
 		if pine:
 			trunk[j]=Vector3.UP*j*.72
@@ -333,9 +337,17 @@ func tree(p,s,kind):
 			if pine:d.y+=.24-.36*r
 			var f=rng.randf_range(.084,.225)*s
 			var tone=clampi(floori(1.6+d.y*5-d.x+randf2()*1.55),0,4)
-			shape(p+(center+d)*s,Vector3(f,.046*s,f*.86),"e5f4ff" if slot==3 and tone>=3 else pal[tone],0,Vector3(.16*randf2(),.78,.18*randf2()))
-func herb(p,s,kind):
+			shape(p+(center+d)*s,Vector3(f,(.045+.075*rng.randf())*s,f*.86),"e5f4ff" if slot==3 and tone>=3 else pal[tone],0,Vector3(.16*randf2(),.78,.18*randf2()))
+func herb(p,s,kind,flowering=true):
 	var ix=PLANTS.find(kind)
+	if kind=="Grass":
+		for j in 15:
+			var d=Vector3(randf2(),0,randf2())*.26*s
+			var h=rng.randf_range(.13,.40)*s
+			var lean=Vector3(randf2(),0,randf2())*.13*s
+			branch(p+d,p+d+Vector3.UP*h*.5,.028*s,pick(["305b3e","487d43","6a9f4a"]))
+			branch(p+d+Vector3.UP*h*.5,p+d+Vector3.UP*h+lean,.019*s,pick(["739b51","a6c45c","c8d879"]))
+		return
 	var col=["fff5cf","ff5262","9c75ea","ffb428","a1c553","b7dc59","dc4333","7bca86","eb8bbe","80ceb0","ee779f","87c14d"][ix]
 	if kind=="Moss":
 		for j in 27:
@@ -368,6 +380,7 @@ func herb(p,s,kind):
 			branch(p,end,(.092 if kind=="Aloe" else .038)*s,col)
 			if kind=="Reeds":branch(end,end+Vector3.UP*.16*s,.07*s,"a75d32")
 			continue
+		if not flowering:continue
 		if kind=="Lavender":
 			for k in 6:shape(end+Vector3.UP*.046*k*s,Vector3.ONE*(.135-.013*k)*s,pick(["8063c3","bb9ded"]))
 			continue
@@ -551,6 +564,10 @@ func rebuild(full=false):
 		var name_id=item[0]
 		var growth=item[2]
 		var s=.25+.75*growth
+		var starts=[batches[0].size(),batches[1].size(),batches[2].size()]
+		if Eco.living(name_id) and item.size()<4:Eco.ensure(jar)
+		var hp=float(item[3].health) if Eco.living(name_id) else 100.
+		if name_id in ANIMALS and hp<=0:continue
 		if name_id in ANIMALS:
 			var body=Node3D.new()
 			body.position=p
@@ -558,12 +575,28 @@ func rebuild(full=false):
 			fish.append([body,fish.size(),p,name_id])
 		elif name_id in ROCKS:mineral(p,name_id)
 		elif name_id in HOMES:home(p,name_id)
-		elif growth<.16:
-			branch(p,p+Vector3.UP*.145,.045,"659943")
-			for side in [-1,1]:
-				shape(p+Vector3(side*.074,.14,0),Vector3(.144,.067,.109),"bade61" if side==1 else "65a343",0,Vector3(0,0,side*.48))
-		elif name_id in TREES:tree(p,s,name_id)
-		else:herb(p,s,name_id)
+		elif flora(name_id):
+			var phase=Eco.stage(item)
+			if hp<=0:
+				branch(p,p+Vector3(.07,.19,0),.036,"796048")
+				shape(p+Vector3(.09,.12,0),Vector3(.12,.038,.075),"88704d",0,Vector3(0,0,-.65))
+			elif phase in ["Seed","Germinating"]:
+				shape(p+Vector3.UP*.025,Vector3(.075,.043,.052),"b99061",1)
+				if phase=="Germinating":
+					branch(p+Vector3.UP*.025,p+Vector3(.045,.095,0),.027,"d9cda3")
+			elif phase=="Seedling" and name_id not in ["Moss","Grass","Toadstool"]:
+				var h=.10+growth*.75
+				branch(p,p+Vector3.UP*h,.031,"659943")
+				for side in [-1,1]:
+					shape(p+Vector3(side*.063,h,0),Vector3(.126,.048,.091),"bade61" if side==1 else "65a343",0,Vector3(0,0,side*.48))
+			elif name_id in TREES:tree(p,s,name_id)
+			else:herb(p,s,name_id,growth>=.74)
+			# Discolour stems/foliage progressively. Seed and root growth retain their geometry.
+			if hp<88 and hp>0:
+				for k in 3:
+					for b in range(starts[k],batches[k].size()):
+						batches[k][b][1]=batches[k][b][1].lerp(Color("978047"),(88.-hp)/105.)
+
 	finish(objects)
 	for f in fish:
 		begin()
@@ -575,25 +608,26 @@ func notify(msg):
 	until=time+4
 func sync_ui():
 	if not web:return
+	Eco.ensure(jar)
 	var progress=""
-	var ready=false
 	var plant=false
 	for a in jar.items:
 		if flora(a[0]):
 			plant=true
-			if a[2]<1:
-				ready=true
-				progress=a[0]+"  "+str(floori(a[2]*100))+"%  ·  "+str(ceili((1.-a[2])*duration(a[0])/60))+" min"
-	if plant and not ready:progress="Fully grown"
+			if a[2]<1 and a[3].health>0:
+				progress=a[0]+" · "+Eco.stage(a)+" · "+str(floori(a[2]*100))+"%"
+				break
+	if plant and progress.is_empty():progress="Inspect plants for health"
 	var tutorial=slot==0 and not completed
 	var step=0 if sim.count[2]<50 else 1 if sim.count[3]+sim.count[6]<80 else 2
 	if plant:step=3
-	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health)]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size()]
+	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health)]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES]
 	JavaScriptBridge.get_interface("window").hud(JSON.stringify(info))
 func command(args):
 	var cmd=str(args[0])
 	pressed=false
 	until=0
+	inspect_data={}
 	if cmd.begins_with("jar"):
 		var s=int(cmd.substr(3))
 		if s<0 or s>=jars.size():return
@@ -619,7 +653,10 @@ func command(args):
 		mode="Soil"
 		view()
 	elif cmd=="Open":
-		if mode in MATERIAL_TO_ID:
+		if flora(mode):
+			seed_open[mode]=true
+			notify("Seeds ready · Tap suitable ground")
+		elif mode in MATERIAL_TO_ID:
 			opened[mode]=true
 			notify("Ready · Hold over the jar to pour")
 	elif cmd.begins_with("Flow"):
@@ -652,9 +689,9 @@ func command(args):
 		elif slot==0 and not used and not completed:
 			used=true
 			boost_slot=slot
-			boost_rate=30
-			boost=20
-			notify("Sunbeam  ·  30× growth for 20 seconds")
+			boost_rate=240
+			boost=25
+			notify("Nature’s Touch · 240× growth for 25 seconds")
 		elif not completed:notify("Finish your first bloom to unlock Grow light")
 		elif gold>=3:
 			gold-=3
@@ -673,16 +710,21 @@ func command(args):
 		clear_drops()
 		for m in range(1,mini(supply.size(),sim.count.size())):supply[m]+=sim.count[m]
 		jar=fresh(1)
+		Eco.ensure(jar)
+		inspect_data={}
 		jars[slot]=jar
 		load_sim()
 		rebuild(true)
 		mode="View"
 		view()
+	elif cmd=="Light":
+		jar.env.light=90. if jar.env.light<65. else 25. if jar.env.light>75. else 70.
+		notify("Light set to "+str(int(jar.env.light))+"%")
 	elif cmd=="Mist":
 		jar.wet=min(100.,jar.wet+12)
 		notify("Misted the soil")
 	elif cmd=="Sky":weather=(weather+1)%3
-	elif cmd=="View" or cmd in MATERIAL_TO_ID or cmd in TOOLS or cmd in ROCKS or cmd in HOMES or cmd in ANIMALS or flora(cmd):
+	elif cmd=="View" or cmd in MATERIAL_TO_ID or cmd in TOOLS or cmd in ROCKS or cmd in HOMES or cmd in ANIMALS or flora(cmd) or cmd in ["Inspect","Prune","Feed"]:
 		mode=cmd
 		view()
 	save()
@@ -692,6 +734,8 @@ func snapshot():
 	return [jar.duplicate(true),supply.duplicate()]
 func restore(state):
 	jar=state[0]
+	Eco.ensure(jar)
+	inspect_data={}
 	supply=state[1]
 	jars[slot]=jar
 	load_sim()
@@ -728,7 +772,7 @@ func _input(event):
 			pressed=false
 			sync_ui()
 		elif pressed and mode!="View":
-			remember()
+			if mode!="Inspect":remember()
 			apply_tool()
 		elif not pressed:save()
 	if event is InputEventMouseMotion and pressed:
@@ -749,6 +793,39 @@ func apply_tool():
 	flush_sim()
 	var stack=jar.layers[i]
 	last_hit=i
+	if mode in ["Inspect","Prune","Feed"]:
+		var closest=-1
+		var dist=10.
+		for a in jar.items.size():
+			if not Eco.living(jar.items[a][0]):continue
+			var d=pos(i).distance_to(pos(int(jar.items[a][1])))
+			if d<dist:dist=d;closest=a
+		if closest<0 or dist>.58:
+			var h=Eco.habitat(i,jar.layers,jar.wet)
+			inspect_data={"name":"Substrate","moisture":h.moisture,"fertility":h.fertility,"drainage":h.drainage,"depth":h.depth}
+			if mode!="Inspect":notify("Aim near a living miniature")
+		else:
+			var a=jar.items[closest]
+			var h=Eco.habitat(int(a[1]),jar.layers,jar.wet)
+			if mode=="Prune":
+				if not flora(a[0]):notify("Only plants can be pruned")
+				elif a[3].health<=0:
+					jar.items.remove_at(closest)
+					notify("Dead plant removed")
+					dirty=true
+				elif a[2]>.12 and a[3].health<95:
+					a[2]*=.92
+					a[3].health=minf(100.,a[3].health+8.)
+					dirty=true
+					notify("Pruned damaged growth · Check substrate and moisture")
+				else:notify("Pruning not needed")
+			elif mode=="Feed":
+				if flora(a[0]):notify("Plants need fertile substrate")
+				else:a[3].hunger=minf(100.,a[3].hunger+30.);notify("Fed "+a[0])
+			else:
+				inspect_data={"name":a[0],"stage":Eco.stage(a),"health":a[3].health,"moisture":h.moisture,"fertility":h.fertility,"drainage":h.drainage,"roots":a[3].roots.size(),"root_cells":a[3].roots,"issue":a[3].issue,"age":a[3].age,"hunger":a[3].hunger,"duration":duration(a[0]) if flora(a[0]) else 0,"growth":a[2],"depth":h.depth}
+		sync_ui()
+		return
 	if mode in MATERIAL_TO_ID:
 		if not opened.has(mode):
 			notify("Open the package first")
@@ -807,6 +884,9 @@ func apply_tool():
 	if mode in AQUATIC and not stack.ends_with("www"):
 		notify("Fish need at least three layers of water")
 		return
+	if flora(mode) and not seed_open.has(mode):
+		notify("Open the seed packet first")
+		return
 	if flora(mode) and not valid_root(mode,stack):
 		notify("Choose water for lilies" if mode=="Lily" else "Plant in sand" if mode in ["Aloe","Cactus"] else "Plant in at least two layers of soil")
 		return
@@ -820,6 +900,7 @@ func apply_tool():
 		notify("Already occupied  ·  Pick another spot")
 		return
 	jar.items.append([mode,i,0. if flora(mode) else 1.])
+	Eco.ensure(jar)
 	if jar.health<=0:jar.health=35.
 	dirty=true
 	if slot==0 and not completed and flora(mode):
@@ -839,35 +920,14 @@ func circulate():
 		if best>=0 and sim.tops[int(source)]<Sim.H-2:
 			if sim.add(int(source),sim.tops[int(source)]+2,Sim.WATER):sim.dig(best)
 func ecology():
-	jar.age+=1
-	var life=0
-	var risk=""
-	for a in jar.items:
-		var stack=jar.layers[int(a[1])]
-		if a[0] in ANIMALS:
-			life+=1
-			if a[0] in AQUATIC and not stack.ends_with("www"):risk="Fish need deeper water"
-			elif a[0] not in AQUATIC and stack.ends_with("w"):risk="Land animals need dry ground"
-		elif flora(a[0]):
-			life+=1
-			if not valid_root(a[0],stack):risk="Check the ground under "+a[0]
-			elif jar.wet<20:risk="Dry roots  ·  Use Mist"
-			elif jar.wet>90:risk="Too wet  ·  Switch to clear skies"
-	if life and jar.health>0:
-		jar.wet=clampf(jar.wet+(.021 if weather==1 else -.042 if jar.wet>90 else -.004)+min(.035,sim.count[4]*.000004),0,100)
-		jar.health=clampf(jar.health+(.2 if risk=="" else -.18),0,100)
-		if risk!="":notify(risk)
-		elif jar.health>=70:
-			jar.coins+=min(life,5)
-			if jar.coins>=120:
-				gold+=1
-				jar.coins-=120
-		advance(boost_rate if boost>0 and slot==boost_slot else 1.)
-		if boost>0 and slot==boost_slot:boost-=1.
-		if jar.health==0:
-			jar.items=jar.items.filter(func(a):return a[0] not in ANIMALS and not flora(a[0]))
-			dirty=true
-	if jar.health==0:notify("Habitat lost  ·  Replant to begin again")
+	var result=evaluate_ecology(1.,boost_rate if boost>0 and slot==boost_slot else 1.)
+	if boost>0 and slot==boost_slot:boost=maxf(0.,boost-1.)
+	if result.alive and jar.health>=70. and jar.env.issues.is_empty():
+		jar.coins+=minf(result.alive,5.)
+		if jar.coins>=120.:
+			gold+=1
+			jar.coins-=120.
+	if not jar.env.issues.is_empty() and time>=until:notify(jar.env.issues[0]+" · Inspect to diagnose")
 	if int(jar.age)%5==0:save()
 func animate_animals():
 	for f in fish:
@@ -925,7 +985,6 @@ func _process(dt):
 	tick+=dt
 	if tick>.125:
 		tick-=.125
-		if ambient:last_eco=time
 		if time-last_eco>=1:
 			last_eco=time
 			ecology()

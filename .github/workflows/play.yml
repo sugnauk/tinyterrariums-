@@ -30,6 +30,7 @@ jobs:
           godot --headless --import
           XDG_DATA_HOME="$(mktemp -d)" godot --headless --script tests/construction.gd
           XDG_DATA_HOME="$(mktemp -d)" godot --headless --script tests/migration.gd
+          XDG_DATA_HOME="$(mktemp -d)" godot --headless --script tests/ecology.gd
           godot --headless --export-release Web build/index.html
           test -s build/index.wasm
           cp catalog.png build/catalog.png
@@ -47,6 +48,7 @@ jobs:
             playtest.png
             garden.png
             water.png
+            inspection.png
       - uses: actions/upload-artifact@v4
         with:
           name: tiny-terrariums-web
