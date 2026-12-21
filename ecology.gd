@@ -1,6 +1,7 @@
 extends RefCounted
 ## Deterministic, deliberately simplified terrarium ecology. All rates are real seconds.
 const N=49
+const Genome=preload("res://genetics.gd")
 const ROOT_MEDIA=["d","m","o","s","a"]
 # [germination seconds, total maturity seconds, ideal moisture %, ideal temperature C]
 const SPECIES={
@@ -32,6 +33,7 @@ static func ensure(j:Dictionary):
 		if living(a[0]):
 			if a.size()<4:a.append({"health":clampf(float(j.get("health",100.)),0.,100.),"roots":[],"issue":"","age":float(a[2])*duration(a[0]) if SPECIES.has(a[0]) else 0.,"hunger":80.,"offspring":0.})
 			var d=a[3]
+			if not d.has("gene"):d.gene=Genome.base()
 			for key in {"health":100.,"roots":[],"issue":"","age":0.,"hunger":80.,"offspring":0.}:
 				if not d.has(key):d[key]={"health":100.,"roots":[],"issue":"","age":0.,"hunger":80.,"offspring":0.}[key]
 static func living(n:String)->bool:return SPECIES.has(n) or n in FISH or n in INSECTS or n in LAND
@@ -180,10 +182,11 @@ static func step(j:Dictionary,seconds:float,season:int,weather:int,boost:float=1
 		d.age+=seconds
 		if SPECIES.has(n):
 			var spec:Array=SPECIES[n]
+			var gene=Genome.get_gene(a)
 			d.roots=roots(a,layers)
-			var diff=absf(float(local.moisture)-float(spec[2]))
+			var diff=absf(float(local.moisture)-(float(spec[2])+float(gene.moisture)))
 			var dormant=season==3 and n in ["Pine","Maple","Cherry","Oak","Ginkgo","Moss","Grass","Birch","Spruce","Cedar","Snowdrop","Heather","Fescue"] and env.temperature<8.
-			var td=0. if dormant and env.temperature>=-7. else absf(float(env.temperature)-float(spec[3]))
+			var td=0. if dormant and env.temperature>=-7. else absf(float(env.temperature)-(float(spec[3])+float(gene.temperature)))
 			var competitors=0
 			for b in j.items:
 				if b==a or not SPECIES.has(b[0]) or b[3].health<=0:continue
@@ -203,7 +206,7 @@ static func step(j:Dictionary,seconds:float,season:int,weather:int,boost:float=1
 			if dormant:quality*=.18
 			if problem.is_empty():
 				var old=float(a[2])
-				a[2]=minf(1.,old+seconds*boost*quality/duration(n))
+				a[2]=minf(1.,old+seconds*boost*quality*float(gene.pace)/duration(n))
 				if a[2]>.99999:a[2]=1.
 				if int(old*80)!=int(a[2]*80):changed=true
 				if old<1. and a[2]>=1.:matured+=1
@@ -213,7 +216,7 @@ static func step(j:Dictionary,seconds:float,season:int,weather:int,boost:float=1
 				if local.depth<3:problem="Needs deeper water";severity=1.6
 				elif env.oxygen<38:problem="Low oxygen";severity=1.3
 				elif env.quality<45:problem="Poor water quality";severity=1.
-				elif env.temperature<(19. if n in ["Betta","Neon tetra","Guppy"] else 6.) or env.temperature>32:problem="Temperature stress";severity=.8
+				elif env.temperature<((19. if n in ["Betta","Neon tetra","Guppy"] else 6.)+float(d.gene.temperature)) or env.temperature>32+float(d.gene.temperature):problem="Temperature stress";severity=.8
 			elif n not in INSECTS and (layers[int(a[1])].is_empty() or local.depth>0):
 				problem="Needs dry ground";severity=1.3
 			if problem.is_empty() and d.hunger<15:problem="Hungry";severity=.6

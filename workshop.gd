@@ -8,6 +8,7 @@ const POND=["Water","Clay","Compost","Sand","Coarse sand","Charcoal","Drain","Li
 const STREAM=["Spring","Koi","Goldfish","Tetra","Guppy","Frog","Turtle","Maple","Cherry","Oak","Pine","Ginkgo","Jacaranda","Amethyst","Aquamarine","Cairn","Rabbit","Fox"]
 const ARCH=["Cabin","Cottage","Lodge","Tower","Tea house","Porch hut","Mushroom","Windmill","Bridge","Dock","Lantern","Campfire"]+Catalog.STRUCTURES
 static func required(n:String)->int:
+	if n=="Select breeder":return 2
 	var tier=Catalog.tier(n)
 	if tier>=0:return tier
 	if n in STARTER:return 0

@@ -15,3 +15,5 @@
 11: first seasonal incubator pass with six climates, user-controlled environment, real snow/ice and thaw. 12: extensive catalogue expansion still needed.
 
 12: first substantial expansion (109 placeable types). Catalogue remains extensible; full long-term targets require further production.
+
+13: first heritage/rare-discovery milestone with genetics, seed bank, selective fish breeding, rarity, inspect and journal. Detailed trait-specific art, long lineage pedigrees and further rarity tiers are not complete.

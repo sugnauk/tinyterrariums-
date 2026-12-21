@@ -25,3 +25,10 @@
 - Species have defined growth conditions and durations; new stones have real conserved material identifiers and varied solid shapes; new architecture participates in footing checks, crane placement and finite inventory. New animal species join their appropriate movement families.
 - The thumbnail sheet is rendered from game meshes (and real lattice stone geometry) by `tools/render_catalogue.gd`.
 - Nine native suites pass, including a catalogue regression exercising each new geometry generator, pricing/gating and all eight new rock types with conservation/save checks. Web smoke now checks expanded tree collection and cross-category search.
+
+## Phase 13 — genetic lineages (first pass)
+- Added bounded fictional inheritable traits for colour variant, size, growth rate, moisture and temperature preference, and generation.
+- Mature healthy plants can contribute inherited seed packets to a selectable seed bank; choosing a packet consumes that exact genotype, not anonymous stock.
+- Select fish for breeding; chosen mature healthy compatible parents must remain in the same connected pond. Offspring receive inherited traits with bounded mutation.
+- Visual colour variants, size and ecological effects are applied to actual specimens; rarity and generation are visible in inspection and variant discoveries are kept in the journal.
+- All ten native test suites pass. Genetics regression covers inheritance, mutation, seed selection, undo, save, tint, discoveries and selected breeding.

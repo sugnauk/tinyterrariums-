@@ -2,6 +2,7 @@ extends RefCounted
 ## Routes are computed from actual occupied water voxels; land paths use supported adjacent columns.
 const Sim=preload("res://granular.gd")
 const Eco=preload("res://ecology.gd")
+const Genome=preload("res://genetics.gd")
 static func water_at(sim,p:int)->int:
 	if p<0 or p>=Sim.PLANE or not sim.bounds[p]:return -1
 	var t=sim.tops[p]
@@ -87,6 +88,8 @@ static func breed(j:Dictionary,sim)->Array:
 		eligible[a[0]].append(a)
 	for name_id in eligible:
 		var parents:Array=eligible[name_id]
+		var chosen=parents.filter(func(a):return a[3].get("breeding",false))
+		if j.items.any(func(a):return a[0]==name_id and a[3].get("breeding",false)):parents=chosen
 		if parents.size()<2 or j.items.size()+babies.size()>=72:continue
 		var a=parents[0]
 		var b=parents[1]
@@ -103,6 +106,6 @@ static func breed(j:Dictionary,sim)->Array:
 			b[3].breed_cooldown=j.age+86400.
 			a[3].offspring+=1
 			b[3].offspring+=1
-			babies.append([name_id,p,1.,{"health":100.,"roots":[],"issue":"","age":0.,"hunger":85.,"offspring":0.,"breed_cooldown":j.age+86400.,"juvenile":true}])
+			babies.append([name_id,p,1.,{"health":100.,"roots":[],"issue":"","age":0.,"hunger":85.,"offspring":0.,"breed_cooldown":j.age+86400.,"juvenile":true,"gene":Genome.cross(Genome.get_gene(a),Genome.get_gene(b),hash([int(j.age),a[1],b[1],name_id,a[3].offspring]))}])
 			break
 	return babies

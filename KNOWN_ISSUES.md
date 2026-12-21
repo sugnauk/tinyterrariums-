@@ -21,3 +21,5 @@
 - The incubator is a simplified climate-control model, not thermodynamics; ice is discrete surface cells, not a rigid sheet with fracture or real density. Off-screen snow and thaw are coarse approximations. Roof snow is based on overall physical snow cover, not deposited at each roof vertex.
 
 Phase 12: 109 placeables is an initial subset rather than the final multi-hundred catalogue. Animals share navigation families; individually unique interactions, species-specific genetics and richer decorative animation remain future work. Models are stylised procedural meshes, not hand-sculpted production assets.
+
+Genetics: simplified bounded inheritance, not Mendelian simulation. One of two compatible plant parents is chosen from mature healthy same-species plants; you select the harvested specimen, not both pollen parents. Fish selection is by specimen, but parent identity history beyond generation is not stored. Four colour variants only, not all envisaged rarity tiers. No fantasy system yet.

@@ -43,3 +43,9 @@ Empty first jar, slower growth, 46 selectable models and revamped glass/wooden l
 - New rock material codes preserve old saves; eight extra stone shapes settle as coherent solid bodies.
 - New species receive habitat and growth metadata, stock/prices and unlock gates.
 - Added model and material regression coverage and generated atlas from genuine geometry.
+
+### Phase 13 — living lineages
+- Introduced four collectible colour variants and four inherited numerical traits plus generation metadata with bounded mutation.
+- Harvest and select exact genetic seed stock; trait-aware inspection, journal, ecology, size and tint.
+- Select eligible adult fish for breeding and retain offspring genotypes.
+- Added genetics regression, seed source and rare journal smoke checks.

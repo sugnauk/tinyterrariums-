@@ -69,6 +69,10 @@ const Workshop=preload("res://workshop.gd")
 var tier=0
 var legacy_access=false
 const Eco=preload("res://ecology.gd")
+const Genome=preload("res://genetics.gd")
+var seed_lots={}
+var gene_serial=0
+var seed_source=-1
 var inspect_data={}
 var seed_open={}
 var plant_health=100.
@@ -181,6 +185,8 @@ func _ready():
 		flow=int(data.get("flow",2))
 		actor_uid=int(data.get("actor_uid",0))
 		discoveries=data.get("discoveries",{})
+		seed_lots=data.get("seed_lots",{})
+		gene_serial=int(data.get("gene_serial",0))
 		tier=int(data.get("tier",0))
 		legacy_access=bool(data.get("legacy_access",false))
 		stock=data.get("stock",{})
@@ -272,6 +278,7 @@ func fresh(s):
 	layers.fill("")
 	return {"layers":layers,"items":[],"health":100.,"age":0.,"wet":60.,"unlocked":s==0,"coins":0.,"stamp":Time.get_unix_time_from_system(),"springs":[],"rocks":[]}
 func open_jar(s):
+	seed_source=-1
 	clear_build_preview()
 	lift.clear()
 	if jar:
@@ -327,7 +334,7 @@ func save():
 	flush_sim()
 	jar.stamp=Time.get_unix_time_from_system()
 	jar.weather=weather
-	var data={"version":3,"gold":gold,"slot":slot,"jars":jars,"used":used,"completed":completed,"boost":boost,"boost_slot":boost_slot,"rate":boost_rate,"migrants":migrants,"supply":supply,"opened":opened,"flow":flow,"actor_uid":actor_uid,"discoveries":discoveries,"tier":tier,"legacy_access":legacy_access,"stock":stock,"contract":contract,"fulfilled":fulfilled,"reputation":reputation,"archive":archive}
+	var data={"version":3,"gold":gold,"slot":slot,"jars":jars,"used":used,"completed":completed,"boost":boost,"boost_slot":boost_slot,"rate":boost_rate,"migrants":migrants,"supply":supply,"opened":opened,"flow":flow,"actor_uid":actor_uid,"discoveries":discoveries,"seed_lots":seed_lots,"gene_serial":gene_serial,"tier":tier,"legacy_access":legacy_access,"stock":stock,"contract":contract,"fulfilled":fulfilled,"reputation":reputation,"archive":archive}
 	var payload=JSON.stringify(data)
 	if web and JavaScriptBridge.get_interface("window").writeSave(payload):return
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
@@ -757,16 +764,16 @@ func vessel():
 	var cylinder=CylinderMesh.new()
 	cylinder.top_radius=3.01
 	cylinder.bottom_radius=3.01
-	cylinder.height=.38
+	cylinder.height=.23
 	cylinder.radial_segments=96
 	model.mesh=cylinder
-	model.position.y=6.25
+	model.position.y=6.11
 	var material=ShaderMaterial.new()
 	material.shader=preload("res://lid.gdshader")
 	model.material_override=material
 	lid.add_child(model)
 	begin()
-	for band in [[6.01,.065,"ffe0a1"],[6.073,.061,"aa5f38"],[6.123,.029,"f5b957"],[6.414,.025,"e28e56"]]:
+	for band in [[5.99,.036,"cdae77"],[6.025,.025,"9b6846"],[6.211,.023,"d3a475"]]:
 		shape(Vector3.UP*band[0],Vector3(6.054,band[1],6.054),band[2],2)
 	finish(lid)
 	lid.visible=true
@@ -808,14 +815,16 @@ func rebuild(full=false):
 		var p=pos(i)+Vector3.UP*height(i)
 		var name_id=item[0]
 		var growth=item[2]
-		var s=.25+.75*growth
+		var s=(.25+.75*growth)*float(Genome.get_gene(item).size)
 		var starts=[batches[0].size(),batches[1].size(),batches[2].size()]
 		if Eco.living(name_id) and item.size()<4:Eco.ensure(jar)
 		var hp=float(item[3].health) if Eco.living(name_id) else 100.
 		if name_id in ANIMALS:
 			if hp>0:record_discovery(name_id)
 			continue
-		if flora(name_id) and growth>=1. and hp>0:record_discovery(name_id)
+		if flora(name_id) and growth>=1. and hp>0:
+			record_discovery(name_id)
+			record_variant(item)
 		if name_id in ROCKS:mineral(p,name_id)
 		elif name_id in HOMES:
 			Architecture.ensure(item,sim)
@@ -851,6 +860,7 @@ func rebuild(full=false):
 					shape(p+Vector3(side*.063,h,0),Vector3(.126,.048,.091),"bade61" if side==1 else "65a343",0,Vector3(0,0,side*.48))
 			elif name_id in TREES:tree(p,s,name_id)
 			else:herb(p,s,name_id,growth>=.74)
+			if growth>=.25 and hp>0:tint_batch(starts,item)
 			# Discolour stems/foliage progressively. Seed and root growth retain their geometry.
 			if hp<88 and hp>0:
 				for k in 3:
@@ -882,7 +892,7 @@ func sync_ui():
 		goal_cache=Workshop.goals(jar,slot)
 		goal_clock=time
 	var goals=goal_cache
-	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health),j.name,j.exhibited,Workshop.hourly(j),int(j.stage),bool(j.get("vacant",false)),bool(j.get("ever_exhibited",j.exhibited))]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES,discoveries,tier,legacy_access,goals,jar.name,jar.exhibited,Workshop.COSTS,Workshop.hourly(jar),stock,Commerce.CONTRACTS,contract,fulfilled,reputation,archive.size(),Commerce.sale_price(jar),bool(jar.get("vacant",false)),pricebook,pending_build,jar.climate,Climate.NAMES,{"Trees":TREES,"Plants":PLANTS,"Animals":ANIMALS,"Stones":ROCKS,"Homes":HOMES.filter(func(n):return n not in Catalog.DECOR),"Decor":Catalog.DECOR},Catalog.ALL,catalog_tiers]
+	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health),j.name,j.exhibited,Workshop.hourly(j),int(j.stage),bool(j.get("vacant",false)),bool(j.get("ever_exhibited",j.exhibited))]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES,discoveries,tier,legacy_access,goals,jar.name,jar.exhibited,Workshop.COSTS,Workshop.hourly(jar),stock,Commerce.CONTRACTS,contract,fulfilled,reputation,archive.size(),Commerce.sale_price(jar),bool(jar.get("vacant",false)),pricebook,pending_build,jar.climate,Climate.NAMES,{"Trees":TREES,"Plants":PLANTS,"Animals":ANIMALS,"Stones":ROCKS,"Homes":HOMES.filter(func(n):return n not in Catalog.DECOR),"Decor":Catalog.DECOR},Catalog.ALL,catalog_tiers,seed_info()]
 	JavaScriptBridge.get_interface("window").hud(JSON.stringify(info))
 func command(args):
 	var cmd=str(args[0])
@@ -1024,6 +1034,13 @@ func command(args):
 	elif cmd=="Bed":
 		mode="Soil"
 		view()
+	elif cmd=="Seed source":
+		if flora(mode):
+			var data=seed_info()
+			var count=int(data.get("count",0))
+			seed_source+=1
+			if seed_source>=count:seed_source=-1
+			seed_info()
 	elif cmd=="Open":
 		if flora(mode):
 			seed_open[mode]=true
@@ -1117,15 +1134,57 @@ func command(args):
 			jar.climate.automatic=false
 			jar.climate.weather=(weather+1)%3
 			weather=Climate.weather(jar)
-	elif cmd=="View" or cmd in MATERIAL_TO_ID or cmd in TOOLS or cmd in ROCKS or cmd in HOMES or cmd in ANIMALS or flora(cmd) or cmd in ["Inspect","Prune","Feed","Harvest"]:
+	elif cmd=="View" or cmd in MATERIAL_TO_ID or cmd in TOOLS or cmd in ROCKS or cmd in HOMES or cmd in ANIMALS or flora(cmd) or cmd in ["Inspect","Prune","Feed","Harvest","Select breeder"]:
 		if jar.get("vacant",false) and cmd!="View":notify("Buy a replacement jar from the shelf")
-		elif permitted(cmd):mode=cmd;view()
+		elif permitted(cmd):
+			if mode!=cmd:seed_source=-1
+			mode=cmd;view()
 		else:notify("Unlock another terrarium to use "+cmd)
 	save()
 	sync_ui()
+func seed_info()->Dictionary:
+	if not flora(mode):return {}
+	var lots:Array=seed_lots.get(mode,[])
+	var plain=maxi(0,int(stock.get(mode,0))-lots.size())
+	if seed_source>=lots.size() or (seed_source<0 and plain==0 and not lots.is_empty()):seed_source=0 if not lots.is_empty() else -1
+	var gene=Genome.normalized(lots[seed_source]) if seed_source>=0 and seed_source<lots.size() else Genome.base()
+	return {"count":lots.size(),"ordinary":plain,"source":seed_source,"label":Genome.label(mode,gene),"generation":gene.generation,"rarity":Genome.rarity(gene)}
+func choose_seed()->Dictionary:
+	var d=seed_info()
+	var gene=Genome.base()
+	gene_serial+=1
+	if d.get("source",-1)>=0:
+		gene=Genome.normalized(seed_lots[mode].pop_at(seed_source))
+		seed_source=-1
+	else:gene=Genome.founder(hash([gene_serial,mode,slot]),tier>=2 or legacy_access)
+	return gene
+func harvest_genes(a:Array):
+	gene_serial+=1
+	var other=a
+	var parent=Genome.get_gene(a)
+	var pool=jar.items.filter(func(b):return b!=a and b[0]==a[0] and b[2]>=1. and b[3].health>=85.)
+	if not pool.is_empty():other=pool[gene_serial%pool.size()]
+	var child=Genome.cross(parent,Genome.get_gene(other),hash([gene_serial,a[0],int(jar.age)]))
+	if not seed_lots.has(a[0]):seed_lots[a[0]]=[]
+	seed_lots[a[0]].append(child)
+	stock[a[0]]=int(stock.get(a[0],0))+1
+	return child
+func record_variant(a:Array):
+	var gene=Genome.get_gene(a)
+	if gene.variant==0:return
+	var label=Genome.label(a[0],gene)
+	if not discoveries.has(label):
+		discoveries[label]={"found":Time.get_unix_time_from_system(),"kind":"Wildlife" if a[0] in ANIMALS else "Plants","species":a[0],"rarity":Genome.rarity(gene),"gene":gene}
+		notify("Discovered "+label+" · "+Genome.rarity(gene))
+func tint_batch(starts:Array,item:Array):
+	var gene=Genome.get_gene(item)
+	if gene.variant==0:return
+	for k in 3:
+		for b in range(starts[k],batches[k].size()):
+			batches[k][b][1]=Genome.tint(batches[k][b][1],gene,item[0] in ANIMALS,item[0] in TREES or item[0] in ["Moss","Fern","Grass","Clover","Bamboo","Bracken","Fescue","Succulent","Cactus","Aloe","Heather","Reeds"])
 func snapshot():
 	flush_sim()
-	return [jar.duplicate(true),supply.duplicate(),stock.duplicate(true)]
+	return [jar.duplicate(true),supply.duplicate(),stock.duplicate(true),seed_lots.duplicate(true)]
 func restore(state):
 	clear_wildlife()
 	var rewarded=jar.get("exhibit_reward",false)
@@ -1144,6 +1203,8 @@ func restore(state):
 	inspect_data={}
 	supply=state[1]
 	if state.size()>2:stock=state[2]
+	if state.size()>3:seed_lots=state[3]
+	seed_source=-1
 	jars[slot]=jar
 	load_sim()
 	rebuild(true)
@@ -1207,7 +1268,7 @@ func apply_tool():
 	flush_sim()
 	var stack=jar.layers[i]
 	last_hit=i
-	if mode in ["Inspect","Prune","Feed","Harvest"]:
+	if mode in ["Inspect","Prune","Feed","Harvest","Select breeder"]:
 		if mode=="Feed" and Wild.water_at(sim,i)>=0:
 			food_points.append({"cell":Wild.water_at(sim,i),"time":time+40.})
 			notify("Food dropped · Watch fish approach")
@@ -1234,8 +1295,13 @@ func apply_tool():
 				elif float(jar.age)-float(a[3].get("last_harvest",-86400.))<3600.:notify("Seeds regrow over an hour")
 				else:
 					a[3].last_harvest=jar.age
-					stock[a[0]]=int(stock.get(a[0],0))+1
-					notify("Collected one "+a[0]+" seed")
+					var child=harvest_genes(a)
+					notify("Collected "+Genome.label(a[0],child)+" seed · Generation "+str(child.generation))
+			elif mode=="Select breeder":
+				if a[0] not in AQUATIC:notify("Select a fish")
+				else:
+					a[3].breeding=not a[3].get("breeding",false)
+					notify(Genome.label(a[0],Genome.get_gene(a))+(" selected for breeding" if a[3].breeding else " released from selection"))
 			elif mode=="Prune":
 				if not flora(a[0]):notify("Only plants can be pruned")
 				elif a[3].health<=0:
@@ -1258,7 +1324,7 @@ func apply_tool():
 					else:notify("Drop food into the pond")
 				else:a[3].hunger=minf(100.,a[3].hunger+30.);notify("Fed "+a[0])
 			else:
-				inspect_data={"name":a[0],"stage":Eco.stage(a),"health":a[3].health,"moisture":h.moisture,"fertility":h.fertility,"drainage":h.drainage,"roots":a[3].roots.size(),"root_cells":a[3].roots,"issue":a[3].issue,"age":a[3].age,"hunger":a[3].hunger,"duration":duration(a[0]) if flora(a[0]) else 0,"growth":a[2],"depth":h.depth}
+				inspect_data={"name":a[0],"stage":Eco.stage(a),"health":a[3].health,"moisture":h.moisture,"fertility":h.fertility,"drainage":h.drainage,"roots":a[3].roots.size(),"root_cells":a[3].roots,"issue":a[3].issue,"age":a[3].age,"hunger":a[3].hunger,"duration":duration(a[0]) if flora(a[0]) else 0,"growth":a[2],"depth":h.depth,"gene":Genome.get_gene(a),"variant":Genome.label(a[0],Genome.get_gene(a)),"rarity":Genome.rarity(Genome.get_gene(a)),"breeding":a[3].get("breeding",false)}
 		sync_ui()
 		return
 	if mode in MATERIAL_TO_ID:
@@ -1358,9 +1424,14 @@ func apply_tool():
 		notify("Already occupied  ·  Pick another spot")
 		return
 	jar.items.append([mode,i,0. if flora(mode) else 1.])
-	if Commerce.stock_item(mode):stock[mode]=int(stock[mode])-1
 	Eco.ensure(jar)
-	if mode in ANIMALS:record_discovery(mode)
+	if flora(mode):jar.items[-1][3].gene=choose_seed()
+	elif mode in ANIMALS:
+		gene_serial+=1
+		jar.items[-1][3].gene=Genome.founder(hash([gene_serial,mode,slot]),tier>=2 or legacy_access)
+		record_discovery(mode)
+		record_variant(jar.items[-1])
+	if Commerce.stock_item(mode):stock[mode]=int(stock[mode])-1
 	if jar.health<=0:jar.health=35.
 	dirty=true
 	if slot==0 and not completed and flora(mode):
@@ -1392,6 +1463,7 @@ func ecology():
 		for baby in babies:
 			jar.items.append(baby)
 			record_discovery(baby[0]+" offspring")
+			record_variant(baby)
 			notify("New "+baby[0]+" fry discovered")
 			dirty=true
 	for a in jar.items:
@@ -1400,7 +1472,9 @@ func ecology():
 			if not a[3].structure.reason.is_empty():notify(a[0]+": "+a[3].structure.reason)
 	if result.matured:
 		for a in jar.items:
-			if flora(a[0]) and a[2]>=1:record_discovery(a[0])
+			if flora(a[0]) and a[2]>=1:
+				record_discovery(a[0])
+				record_variant(a)
 
 	if boost>0 and slot==boost_slot:boost=maxf(0.,boost-1.)
 	gold+=Workshop.accrue(jar,1.)
@@ -1442,6 +1516,7 @@ func sync_wildlife():
 		rng.seed=id*7469+27
 		begin()
 		creature(item[0])
+		tint_batch([0,0,0],item)
 		finish(body)
 		var tail=Node3D.new()
 		body.add_child(tail)
@@ -1454,6 +1529,7 @@ func sync_wildlife():
 			for side in [-1,1]:
 				shape(Vector3(-.069,0,side*.038),Vector3(.155,.028,.085),tint,1,Vector3(0,side*.52,0))
 				shape(Vector3(-.092,.025,side*.051),Vector3(.076,.018,.042),tint.lightened(.14),1)
+			tint_batch([0,0,0],item)
 			finish(tail)
 		var wings=[]
 		if item[0] in WINGS:
@@ -1487,7 +1563,7 @@ func animate_animals(dt:float):
 		f.clock+=dt
 		var vitality=clampf(float(d.health)/100.,.15,1.)
 		var scale_factor=clampf(.45+float(d.age)/172800.,.45,1.) if d.get("juvenile",false) else 1.
-		body.scale=Vector3.ONE*scale_factor
+		body.scale=Vector3.ONE*scale_factor*float(d.gene.size)
 		if fly:
 			for k in f.wings.size():f.wings[k].rotation.x=(1. if k==0 else -1.)*(.35+sin(time*22.+f.phase)*.8)
 			if f.clock>3.5:
