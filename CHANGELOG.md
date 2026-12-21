@@ -27,3 +27,8 @@ Empty first jar, slower growth, 46 selectable models and revamped glass/wooden l
 - Shared limited stock, garden shop, stage kits, seed harvest, named timed commissions and reputation.
 - Sell healthy exhibited jars with a permanent rendered photo, purchase replacements, expand shelves after the winter milestone.
 - Fixed rock spawn against adjacent tall material; improved placement reliability.
+
+## Miniature architecture
+- Smaller detailed timber houses with individual wall texture and stone details; bridge, dock, lantern and campfire.
+- Crane preview, rotate, lower onto a suitable actual foundation, and diagnose unstable structures. Unsupported buildings eventually collapse.
+- Replace cubic smoke with projected pixel particle wisps and embers.

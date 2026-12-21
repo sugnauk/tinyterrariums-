@@ -15,7 +15,7 @@ const {PNG}=require('pngjs');
   const pour=async(name,at,n)=>{
    await tap(name);
    await page.waitForSelector('#package:visible');
-   await tap(name==='Water'?'Uncork':'Tear open');
+   if(await page.locator('#opener').isVisible())await page.locator('#opener').tap();
    await page.getByRole('button',{name:'Wide flow'}).tap();
    // Touch input on the actual canvas. Reserve a few seconds for the physics queue.
    for(let j=0;j<n;j++){await page.touchscreen.tap(at[0]+(j%3-1)*13,at[1]);await page.waitForTimeout(90)}
@@ -148,6 +148,25 @@ const {PNG}=require('pngjs');
   await page.tap('#shelf');await tap('Field journal ›');
   if(!await page.getByText('Koi',{exact:true}).isVisible())throw Error('Expected wildlife discovery');
   await tap('Close journal');
+  // Architecture fixture: build on an actual dry plateau, with other mature plants at its perimeter.
+  await page.evaluate(()=>{
+   const d=JSON.parse(localStorage.getItem('tiny-terrariums-v3')),j=d.jars[1];
+   d.tier=3;d.stock.Cabin=2;
+   j.layers=Array.from({length:2401},(_,p)=>Math.hypot(p%49-24,Math.floor(p/49)-24)<19?'ccdddd':'');
+   j.items=[['Maple',1200-49*12-8,1],['Fern',1200+49*10-8,1],['Moss',1200-49*10+9,1],['Daisy',1200+49*10+8,1]];
+   j.stamp=Date.now()/1000;
+   localStorage.setItem('tiny-terrariums-v3',JSON.stringify(d));
+  });
+  await page.reload();await page.waitForSelector('#load',{state:'hidden',timeout:60000});
+  await tap('Collection');await tap('Homes');await tap('Cabin');
+  await page.touchscreen.tap(202,432);
+  await page.waitForSelector('#buildPanel:visible');
+  await tap('Rotate');
+  await page.screenshot({path:'crane.png'});
+  await tap('Lower');
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tiny-terrariums-v3')).jars[1].items.some(a=>a[0]==='Cabin'));
+  await page.waitForTimeout(2200);await tap('View');
+  await page.screenshot({path:'architecture.png'});
   await page.tap('#shelf');await page.getByText('Little Meadow',{exact:true}).tap();
   await page.waitForFunction(()=>document.querySelector('h1').textContent==='Little Meadow');
   await page.tap('#shelf');page.once('dialog',d=>d.accept());

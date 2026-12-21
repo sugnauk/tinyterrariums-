@@ -46,6 +46,11 @@ var weather=0
 var dirty=false
 
 var drops=Node3D.new()
+const Architecture=preload("res://architecture.gd")
+var building_preview=Node3D.new()
+var pending_build={}
+var fires=[]
+var lift={}
 const Commerce=preload("res://commerce.gd")
 var stock={}
 var contract={}
@@ -120,6 +125,7 @@ func _ready():
 	add_child(terrain)
 	add_child(objects)
 	add_child(wildlife_root)
+	add_child(building_preview)
 	add_child(drops)
 	add_child(motes)
 	var layer=CanvasLayer.new()
@@ -225,7 +231,7 @@ const TREES=["Maple","Cherry","Oak","Pine","Ginkgo","Jacaranda"]
 const PLANTS=["Daisy","Tulip","Lavender","Sunflower","Fern","Moss","Toadstool","Cactus","Lily","Aloe","Cosmos","Reeds","Grass"]
 const ANIMALS=["Koi","Goldfish","Tetra","Guppy","Rabbit","Fox","Frog","Bee","Butterfly","Snail","Turtle","Ladybird"]
 const ROCKS=["Pebbles","Basalt","Jade","Sandstone","Amethyst","Aquamarine","Quartz","Cairn"]
-const HOMES=["Cabin","Cottage","Lodge","Tower","Tea house","Porch hut","Mushroom","Windmill"]
+const HOMES=Architecture.BUILDINGS
 const AQUATIC=["Koi","Goldfish","Tetra","Guppy"]
 const WINGS=["Bee","Butterfly","Ladybird"]
 const SAVE="user://jars3.json"
@@ -260,6 +266,8 @@ func fresh(s):
 	layers.fill("")
 	return {"layers":layers,"items":[],"health":100.,"age":0.,"wet":60.,"unlocked":s==0,"coins":0.,"stamp":Time.get_unix_time_from_system(),"springs":[],"rocks":[]}
 func open_jar(s):
+	clear_build_preview()
+	lift.clear()
 	if jar:
 		flush_sim()
 		jar.stamp=Time.get_unix_time_from_system()
@@ -514,6 +522,37 @@ func mineral(p,kind):
 			if k==2 and l>1:c=Color("93b745")
 			shape(p+d+Vector3.UP*h*(.125+l*.25),Vector3(a,h*.25,a*.93),c,0,Vector3(0,j*.8,0))
 func home(p,kind):
+	if kind=="Bridge" or kind=="Dock":
+		var bridge=kind=="Bridge"
+		for j in 17:
+			var x=(j-8)*.105
+			var y=.18+(.24*(1.-pow(float(j-8)/8.,2.)) if bridge else 0.)
+			shape(p+Vector3(x,y,0),Vector3(.101,.075,.64),pick(["9e6542","b97e4e","d69b62","78472f"]))
+			if j%4==0:
+				for side in [-1,1]:
+					shape(p+Vector3(x,y+.19,side*.33),Vector3(.064,.39,.061),"634033")
+					shape(p+Vector3(x,y+.4,side*.33),Vector3(.085,.049,.085),"e2b276")
+			if j<16 and bridge:
+				var yy=.18+.24*(1.-pow(float(j-7)/8.,2.))
+				for side in [-1,1]:branch(p+Vector3(x,y+.36,side*.33),p+Vector3(x+.105,yy+.36,side*.33),.048,"864e38")
+		return
+	if kind=="Lantern":
+		shape(p+Vector3.UP*.06,Vector3(.29,.12,.28),"6a6154",2)
+		shape(p+Vector3.UP*.23,Vector3(.072,.35,.072),"45343b")
+		shape(p+Vector3.UP*.46,Vector3(.25,.24,.25),"ffdda0aa")
+		for x in [-.13,.13]:
+			for z in [-.13,.13]:shape(p+Vector3(x,.46,z),Vector3(.027,.27,.027),"593c32")
+		shape(p+Vector3.UP*.32,Vector3(.31,.06,.31),"573a32")
+		shape(p+Vector3.UP*.60,Vector3(.34,.075,.34),"593a30")
+		shape(p+Vector3.UP*.665,Vector3(.17,.07,.17),"e4aa6a")
+		return
+	if kind=="Campfire":
+		for j in 11:
+			var a=j*TAU/11
+			shape(p+Vector3(cos(a)*.26,.055,sin(a)*.26),Vector3(.145,.10,.12),pick(["887b71","625c59","aea092"]),1)
+		for side in [-1,1]:branch(p+Vector3(-.19,.09,side*.16),p+Vector3(.19,.13,-side*.16),.10,"72412d")
+		fires.append(p+Vector3.UP*.15)
+		return
 	var k=HOMES.find(kind)
 	var roof=Color(["486899","b34f32","528763","944361","397880","815437","b3313b","665993"][k])
 	var wall=Color(["ab5636","e6b682","ac7447","e2a778","f0dbac","855035","ffe2ab","e39a74"][k])
@@ -530,8 +569,16 @@ func home(p,kind):
 				shape(p+Vector3(cos(a)*r*.49,1.04+j*.124,sin(a)*r*.49),Vector3.ONE*.116,"fff2cc")
 	else:
 		shape(p+Vector3.UP*h*.5,Vector3(w*2,h,1.27),"442535")
+		for j in 11:
+			var x=-w+(j+.5)*w*2./11.
+			shape(p+Vector3(x,.08,.665),Vector3(w*.17,.115,.10),pick(["7e766f","978477","575557","ac9a83"]),1)
+			shape(p+Vector3(x,.08,-.665),Vector3(w*.17,.115,.10),pick(["7e766f","978477","575557","ac9a83"]),1)
 		for i in roundi(h*10):
 			shape(p+Vector3.UP*(.065+.10*i),Vector3(w*2+.025,.091,1.3),wall.darkened(.12*rng.randf()))
+			for side in [-1,1]:
+				var x=rng.randf_range(-w+.08,w-.08)
+				shape(p+Vector3(x,.065+.10*i,side*.653),Vector3(.035,.052,.009),wall.darkened(.23))
+				shape(p+Vector3(x+.06,.078+.10*i,side*.653),Vector3(.12,.012,.012),wall.lightened(.21))
 		for j in 10:
 			var width=(1.-j*.094)*(w+.135)
 			if k==4:width=w+.135-j*.038
@@ -540,7 +587,7 @@ func home(p,kind):
 			for side in [-1,1]:
 				shape(p+Vector3(side*width,y,.0),Vector3(.23,.17,1.81),"38243a")
 				for b in 10:
-					var c=roof.lightened(.24*rng.randf()) if slot!=3 else Color("ccedff")
+					var c=roof.lightened(.24*rng.randf()) if int(jar.season)!=3 else Color("ccedff")
 					shape(p+Vector3(side*width,y+.07,b*.173-.77),Vector3(.24,.101,.161),c)
 				shape(p+Vector3(side*width,y+.041,.92),Vector3(.2,.125,.053),"744037")
 				shape(p+Vector3(side*width,y+.09,.951),Vector3(.144,.037,.015),"e8a05d")
@@ -573,6 +620,68 @@ func home(p,kind):
 		for y in [.4,.617]:shape(p+Vector3(x,y,.73),Vector3(.174,.195,.052),"ffdf70aa")
 	for j in 3:shape(p+Vector3(-.23,.15-j*.058,.82+j*.13),Vector3(.64,.103,.194),"ab6641")
 	shape(p+Vector3(-.54,.716,.75),Vector3(.12,.155,.13),"ffcd55aa")
+	for x in [.105,.53]:shape(p+Vector3(x,.51,.746),Vector3(.042,.49,.048),"442d2e")
+	for y in [.25,.51,.79]:shape(p+Vector3(.318,y,.75),Vector3(.47,.039,.051),"704634")
+	shape(p+Vector3(.318,.218,.78),Vector3(.59,.04,.17),"a56a3e")
+func shaped_home(p:Vector3,kind:String,turn:int,health:float=100.,collapsed:bool=false):
+	var starts=[batches[0].size(),batches[1].size(),batches[2].size()]
+	var fx=effects.size()
+	var fire_start=fires.size()
+	if collapsed:
+		for j in 16:
+			shape(p+Vector3(randf2()*.48,.08+rng.randf()*.12,randf2()*.39),Vector3(.28,.09,.10),pick(["604138","8a5d46","766c61"]),0,Vector3(0,rng.randf()*PI,.23*randf2()))
+		return
+	home(p,kind)
+	var scale_factor=.82 if kind in Architecture.WATER else 1. if kind in Architecture.SMALL else .68
+	var basis=Basis(Vector3.UP,turn*PI*.5)*Basis(Vector3.FORWARD,(100.-health)*.0017)*Basis.from_scale(Vector3.ONE*scale_factor)
+	for k in 3:
+		for b in range(starts[k],batches[k].size()):
+			var t:Transform3D=batches[k][b][0]
+			t.origin=p+basis*(t.origin-p)
+			t.basis=basis*t.basis
+			batches[k][b][0]=t
+	for j in range(fx,effects.size()):effects[j]=p+basis*(effects[j]-p)
+	for j in range(fire_start,fires.size()):fires[j]=p+basis*(fires[j]-p)
+func clear_build_preview():
+	pending_build={}
+	for c in building_preview.get_children():c.queue_free()
+func prepare_build(i:int,kind:String,turn:int=0):
+	clear_build_preview()
+	var plan=Architecture.support(sim,i,kind,turn)
+	var half=Architecture.size(kind)
+	var busy=false
+	for a in jar.items:
+		if a[0] in ANIMALS:continue
+		if pos(i).distance_to(pos(int(a[1])))<.12*maxi(half.x,half.y)*.84:
+			busy=true;break
+	if busy:plan.ok=false;plan.reason="Clear the footprint of plants and structures"
+	pending_build={"kind":kind,"cell":i,"turn":turn,"plan":plan}
+	var p=pos(i)+Vector3.UP*(.18+float(plan.height)*.082+1.1)
+	var old_effects=effects.duplicate()
+	var old_fires=fires.duplicate()
+	begin()
+	shaped_home(p,kind,turn)
+	finish(building_preview)
+	effects=old_effects
+	fires=old_fires
+	notify(plan.reason if not plan.ok else "Foundation ready · Lower the miniature")
+func lower_build():
+	if pending_build.is_empty():return
+	var b=pending_build.duplicate(true)
+	var n:String=b.kind
+	var plan=Architecture.support(sim,int(b.cell),n,int(b.turn))
+	if not plan.ok or not b.plan.ok:
+		notify(plan.reason if not plan.ok else b.plan.reason)
+		return
+	if int(stock.get(n,0))<=0:notify("Out of stock · Visit the shop");return
+	remember()
+	stock[n]=int(stock[n])-1
+	var a=[n,int(b.cell),1.,{"structure":{"turn":int(b.turn),"health":100.,"base":plan.height,"reason":"","collapsed":false}}]
+	jar.items.append(a)
+	lift[int(b.cell)]=time
+	clear_build_preview()
+	dirty=true
+	notify(n+" lowered onto its foundation")
 func creature(kind):
 	var k=ANIMALS.find(kind)
 	var c=Color(["fff5db","ff9729","43bdea","ea7992","fff4d3","b97738","7ebb48","f4c443","fa8b33","a76439","a6bb48","cb5434"][k])
@@ -671,6 +780,7 @@ func rebuild(full=false):
 		vessel()
 	for child in objects.get_children():child.queue_free()
 	effects.clear()
+	fires.clear()
 	begin()
 	for item in jar.items:
 		var i=int(item[1])
@@ -687,7 +797,24 @@ func rebuild(full=false):
 			continue
 		if flora(name_id) and growth>=1. and hp>0:record_discovery(name_id)
 		if name_id in ROCKS:mineral(p,name_id)
-		elif name_id in HOMES:home(p,name_id)
+		elif name_id in HOMES:
+			Architecture.ensure(item,sim)
+			var st:Dictionary=item[3].structure
+			p=pos(i)+Vector3.UP*(.18+int(st.base)*.082)
+			if lift.has(i):p.y+=maxf(0.,1.1-(time-float(lift[i]))*.8)
+			shaped_home(p,name_id,int(st.turn),float(st.health),bool(st.collapsed))
+			if not st.collapsed and name_id in Architecture.WATER and not lift.has(i):
+				var half=Architecture.size(name_id)
+				for dx in [-half.x+1,half.x-1]:
+					for dz in [-half.y,half.y]:
+						var off=Vector2(dx,dz).rotated(int(st.turn)*PI*.5)*.12
+						var q=pos(i)+Vector3(off.x,0,off.y)
+						var col=index(q)
+						if not neighbours.has(col):continue
+						var solid=sim.tops[col]
+						while solid>0 and sim.grid[col+(solid-1)*Sim.PLANE]==Sim.WATER:solid-=1
+						var base=.18+solid*.082
+						if p.y+.17>base:branch(Vector3(q.x,base,q.z),Vector3(q.x,p.y+.17,q.z),.07,"704832")
 		elif flora(name_id):
 			var phase=Eco.stage(item)
 			if hp<=0:
@@ -735,7 +862,7 @@ func sync_ui():
 		goal_cache=Workshop.goals(jar,slot)
 		goal_clock=time
 	var goals=goal_cache
-	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health),j.name,j.exhibited,Workshop.hourly(j),int(j.stage),bool(j.get("vacant",false)),bool(j.get("ever_exhibited",j.exhibited))]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES,discoveries,tier,legacy_access,goals,jar.name,jar.exhibited,Workshop.COSTS,Workshop.hourly(jar),stock,Commerce.CONTRACTS,contract,fulfilled,reputation,archive.size(),Commerce.sale_price(jar),bool(jar.get("vacant",false)),pricebook]
+	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health),j.name,j.exhibited,Workshop.hourly(j),int(j.stage),bool(j.get("vacant",false)),bool(j.get("ever_exhibited",j.exhibited))]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES,discoveries,tier,legacy_access,goals,jar.name,jar.exhibited,Workshop.COSTS,Workshop.hourly(jar),stock,Commerce.CONTRACTS,contract,fulfilled,reputation,archive.size(),Commerce.sale_price(jar),bool(jar.get("vacant",false)),pricebook,pending_build]
 	JavaScriptBridge.get_interface("window").hud(JSON.stringify(info))
 func command(args):
 	var cmd=str(args[0])
@@ -744,6 +871,7 @@ func command(args):
 	goal_clock=-100.
 	inspect_data={}
 	if selling:return
+	if cmd not in ["Rotate build","Lower build","Cancel build"] and not pending_build.is_empty():clear_build_preview()
 	if cmd.begins_with("jar"):
 		var s=int(cmd.substr(3))
 		if s<0 or s>=jars.size():return
@@ -772,6 +900,10 @@ func command(args):
 			tier=maxi(tier,int(jars[s].stage))
 			Commerce.grant(stock,tier)
 		open_jar(s)
+	elif cmd=="Rotate build":
+		if not pending_build.is_empty():prepare_build(int(pending_build.cell),str(pending_build.kind),(int(pending_build.turn)+1)%4)
+	elif cmd=="Lower build":lower_build()
+	elif cmd=="Cancel build":clear_build_preview()
 	elif cmd=="Buy item":
 		var n=str(args[1]) if args.size()>1 else ""
 		if not Commerce.stock_item(n) or not permitted(n):notify("Not available yet")
@@ -1006,7 +1138,7 @@ func _input(event):
 			pressed=false
 			sync_ui()
 		elif pressed and mode!="View":
-			if mode!="Inspect":remember()
+			if mode!="Inspect" and mode not in HOMES:remember()
 			apply_tool()
 		elif not pressed:save()
 	if event is InputEventMouseMotion and pressed:
@@ -1042,7 +1174,7 @@ func apply_tool():
 		var closest=-1
 		var dist=10.
 		for a in jar.items.size():
-			if not Eco.living(jar.items[a][0]):continue
+			if not Eco.living(jar.items[a][0]) and not (mode=="Inspect" and jar.items[a][0] in HOMES):continue
 			var d=pos(i).distance_to(pos(int(jar.items[a][1])))
 			if d<dist:dist=d;closest=a
 		if closest<0 or dist>.58:
@@ -1052,7 +1184,11 @@ func apply_tool():
 		else:
 			var a=jar.items[closest]
 			var h=Eco.habitat(int(a[1]),jar.layers,jar.wet)
-			if mode=="Harvest":
+			if a[0] in HOMES:
+				Architecture.ensure(a,sim)
+				var st=a[3].structure
+				inspect_data={"name":a[0],"health":st.health,"stage":"Collapsed" if st.collapsed else "Supported" if st.reason=="" else "Unstable","issue":st.reason,"moisture":h.moisture,"fertility":h.fertility,"drainage":h.drainage}
+			elif mode=="Harvest":
 				if not flora(a[0]) or a[2]<1. or a[3].health<85.:notify("Harvest a healthy mature plant")
 				elif float(jar.age)-float(a[3].get("last_harvest",-86400.))<3600.:notify("Seeds regrow over an hour")
 				else:
@@ -1149,6 +1285,10 @@ func apply_tool():
 	if jar.items.size()>=72:
 		notify("Jar full · Dig to remove an object")
 		return
+	if mode in HOMES:
+		prepare_build(i,mode)
+		sync_ui()
+		return
 	if mode in AQUATIC and Wild.water_at(sim,i)<0:
 		notify("Fish need at least three layers of water")
 		return
@@ -1208,6 +1348,10 @@ func ecology():
 			record_discovery(baby[0]+" offspring")
 			notify("New "+baby[0]+" fry discovered")
 			dirty=true
+	for a in jar.items:
+		if a[0] in HOMES and Architecture.tick(a,sim,1.):
+			dirty=true
+			if not a[3].structure.reason.is_empty():notify(a[0]+": "+a[3].structure.reason)
 	if result.matured:
 		for a in jar.items:
 			if flora(a[0]) and a[2]>=1:record_discovery(a[0])
@@ -1396,6 +1540,9 @@ func _process(dt):
 		save_clock=0.
 		save()
 	animate_animals(dt)
+	for p in lift.keys():
+		if time-float(lift[p])>1.6:lift.erase(p)
+		dirty=true
 	glints.queue_redraw()
 	tick+=dt
 	if tick>.125:
@@ -1413,14 +1560,6 @@ func _process(dt):
 func particles():
 	for child in motes.get_children():child.queue_free()
 	begin()
-	for chimney in effects:
-		for k in 6:
-			var t=fmod(k/6.+floor(time*7.)/35.,1.)
-			if chimney.y+t*1.12>5.69:continue
-			var c=chimney+Vector3(.24*t+.093*sin(t*7-time),t*1.12,0)
-			for j in 5:
-				var pt=c+Vector3(sin(j*4.+k),cos(j*2.),0)*t*.12
-				shape(pt.snapped(Vector3.ONE*.025),Vector3.ONE*(.054+.046*sin(PI*t)-.043*t),["b7a3ad","d4c1c1","ffdec5"][j%3])
 	for f in fish:
 		if f.item[0] not in AQUATIC or f.cell<0:continue
 		if height(int(f.item[1]))-f.body.position.y>.19:continue

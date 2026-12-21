@@ -15,3 +15,5 @@
 - Windowsill is a browser UI shelf using cached real rendered jar previews, not yet a walkable 3D workshop. Legacy advanced saves preserve catalogue access. Later jar requirements and prices are provisional until player feedback.
 
 - Sale archive currently capped at 30 photographs to protect browser storage. Preview photographs are cached separately from save exports; sale photos are in the save. Commission offline hold time uses the end-of-coarse-step health sample. Workshop expansion is currently shelf UI capacity rather than a fully modelled walkable room.
+
+- Architectural support samples the physical substrate footprint, but buildings are not fully rigid-body voxel collision shapes. Collapse produces a ruin visual rather than a simulated collection of loose wooden pieces. Underwater pilings use actual substrate height; bridge/dock load mechanics are simplified.

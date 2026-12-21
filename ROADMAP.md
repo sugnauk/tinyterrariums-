@@ -9,3 +9,5 @@
 8: first complete exhibition loop implemented with five progressively gated jars. 9: richer workshop commerce and expansion next.
 
 9: first commerce milestone with shared stock, shop, commissions, sales, permanent archive and shelf expansion. Later physical workshop geometry/customization pending.
+
+10: architecture first pass: physical substrate checks, miniature crane, rotation, lowering, instability and collapse, bridge/dock/lantern/fire. 11: incubators, actual freeze/thaw and climate transitions next.

@@ -34,6 +34,8 @@ func _draw():
 			var q=t+PI/150.
 			var c=Color("d6ffff",.56+.37*cos(t*5)) if o==top else Color("affaff",.42)
 			draw_line(o+Vector2(cos(t),sin(t)*sin(pitch))*w,o+Vector2(cos(q),sin(q)*sin(pitch))*w,c,1)
+	atmosphere()
+	crane()
 	package()
 	if not game.lid.visible or game.lid_pos>.05:return
 	var last
@@ -79,3 +81,39 @@ func package():
 	for i in 5:
 		draw_rect(Rect2(-15+6*i,-24,4,5),Color("3d2a26"))
 	draw_set_transform(Vector2.ZERO)
+
+func atmosphere():
+	for p in game.effects:
+		for k in 7:
+			var t=fmod(float(k)/7.+game.time*.34,1.)
+			var at=p+Vector3(t*.23+sin(t*5.+game.time)*.10,t*.94,0)
+			var q=game.cam.unproject_position(at).snapped(Vector2.ONE)
+			var r=1+int(t*3.)
+			var alpha=(1.-t)*.52
+			for x in range(-r,r+1):
+				for y in range(-r,r+1):
+					if x*x+y*y>r*r or (x+y+int(game.time*7.))%4==0:continue
+					draw_rect(Rect2(q+Vector2(x,y),Vector2.ONE),Color(.88,.83,.78,alpha))
+	for p in game.fires:
+		var q=game.cam.unproject_position(p).snapped(Vector2.ONE)
+		for k in 8:
+			var t=fmod(float(k)/8.+game.time*.95,1.)
+			var at=q+Vector2(sin(k*4.+game.time*7.)*(1.+t),-t*11.)
+			var c=Color("fff1a4") if t<.28 else Color("ffb44f") if t<.6 else Color("cf5633",1.-t)
+			draw_rect(Rect2(at.snapped(Vector2.ONE),Vector2(2,2)),c)
+func crane():
+	if game.pending_build.is_empty():return
+	var b=game.pending_build
+	var p=game.pos(b.cell)+Vector3.UP*(.18+float(b.plan.height)*.082)
+	var half=game.Architecture.size(b.kind)
+	var corners=[]
+	for d in [Vector2(-half.x,-half.y),Vector2(half.x,-half.y),Vector2(half.x,half.y),Vector2(-half.x,half.y)]:
+		d=d.rotated(float(b.turn)*PI*.5)*.12
+		corners.append(game.cam.unproject_position(p+Vector3(d.x,.02,d.y)).snapped(Vector2.ONE))
+	var c=Color("d5ebb1") if b.plan.ok else Color("fb8674")
+	for k in 4:draw_line(corners[k],corners[(k+1)%4],c,1)
+	var hook=game.cam.unproject_position(p+Vector3.UP*2.3).snapped(Vector2.ONE)
+	var top=Vector2(hook.x,70)
+	draw_line(top,hook,Color("d4b48d"),1)
+	draw_rect(Rect2(hook-Vector2(3,2),Vector2(7,5)),Color("e1bb75"))
+	draw_line(hook+Vector2(0,3),hook+Vector2(0,8),Color("5b4036"),2)
