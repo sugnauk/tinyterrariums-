@@ -6,3 +6,5 @@ Godot 4.8 GL Compatibility, single-threaded WebAssembly export, low-resolution 3
 - `wildlife.gd` provides bounded voxel-connected aquatic routes, supported land routes and breeding rules. Actor models live separately from static terrain/vegetation; stable IDs preserve movement through visual rebuilds.
 
 - `workshop.gd` defines unlock tiers, concrete exhibition goals, the health/diversity income formula and fractional credit. Additive save fields maintain progression and naming without discarding legacy saves.
+
+- `commerce.gd` owns stage kits, prices, stock categories, condition-based commission timers and sale appraisal. Mutating transactions go through jar commands and persist stock, contracts, reputation and sold archive.

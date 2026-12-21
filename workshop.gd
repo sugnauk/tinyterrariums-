@@ -15,6 +15,8 @@ static func required(n:String)->int:
 static func ensure(j:Dictionary,index:int):
 	if not j.has("name"):j.name=NAMES[index] if index<NAMES.size() else "Terrarium "+str(index+1)
 	if not j.has("exhibited"):j.exhibited=false
+	if not j.has("ever_exhibited"):j.ever_exhibited=j.exhibited
+	if not j.has("vacant"):j.vacant=false
 	if not j.has("credit"):j.credit=0.
 	if not j.has("misted"):j.misted=false
 	if not j.has("season"):j.season=3 if index==4 else 0 if index==0 else 1 if index==1 else 2 if index==2 else 0

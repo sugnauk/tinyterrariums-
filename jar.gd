@@ -46,6 +46,16 @@ var weather=0
 var dirty=false
 
 var drops=Node3D.new()
+const Commerce=preload("res://commerce.gd")
+var stock={}
+var contract={}
+var fulfilled=[]
+var reputation=0
+var archive=[]
+var pricebook={}
+var goal_cache={}
+var goal_clock=-100.
+var selling=false
 const Workshop=preload("res://workshop.gd")
 var tier=0
 var legacy_access=false
@@ -163,6 +173,11 @@ func _ready():
 		discoveries=data.get("discoveries",{})
 		tier=int(data.get("tier",0))
 		legacy_access=bool(data.get("legacy_access",false))
+		stock=data.get("stock",{})
+		contract=data.get("contract",{})
+		fulfilled=data.get("fulfilled",[])
+		reputation=int(data.get("reputation",0))
+		archive=data.get("archive",[])
 		if not data.has("tier"):
 			# Grandfather previously built terrariums without unlocking a fresh save.
 			legacy_access=bool(data.get("completed",false)) or int(data.slot)>0 or jars.any(func(j):return j.items.any(func(a):return Workshop.required(a[0])>0))
@@ -191,6 +206,11 @@ func _ready():
 		Workshop.ensure(jars[k],k)
 		Eco.ensure(jars[k])
 		tier=maxi(tier,int(jars[k].stage)) if jars[k].unlocked and not legacy_access else tier
+	if stock.is_empty():
+		for st in range(0,mini(4,tier)+1):Commerce.grant(stock,st)
+		if legacy_access:
+			for n in TREES+PLANTS+ANIMALS+HOMES+ROCKS:stock[n]=maxi(3,int(stock.get(n,0)))
+	for n in TREES+PLANTS+ANIMALS+HOMES+ROCKS:pricebook[n]=Commerce.prices(n)
 	open_jar(slot)
 	if web:
 		callback=JavaScriptBridge.create_callback(command)
@@ -271,7 +291,7 @@ func open_jar(s):
 func settle_offline(include_active=false):
 	var now=Time.get_unix_time_from_system()
 	for j in jars:
-		if not j.unlocked:continue
+		if not j.unlocked or j.get("vacant",false):continue
 		var elapsed=clampf(now-float(j.stamp),0,259200)
 		if j==jar and (not include_active or elapsed<.25):continue
 		if j!=jar and elapsed<2.:continue
@@ -280,6 +300,7 @@ func settle_offline(include_active=false):
 				var dt=minf(elapsed,1800.)
 				Eco.step(j,dt,int(j.season),int(j.get("weather",0)),1.,true)
 				gold+=Workshop.accrue(j,dt)
+				if not contract.is_empty() and int(contract.jar)==jars.find(j):Commerce.advance(contract,j,dt)
 				elapsed-=dt
 		j.stamp=now
 func permitted(n:String)->bool:
@@ -289,7 +310,7 @@ func save():
 	flush_sim()
 	jar.stamp=Time.get_unix_time_from_system()
 	jar.weather=weather
-	var data={"version":3,"gold":gold,"slot":slot,"jars":jars,"used":used,"completed":completed,"boost":boost,"boost_slot":boost_slot,"rate":boost_rate,"migrants":migrants,"supply":supply,"opened":opened,"flow":flow,"actor_uid":actor_uid,"discoveries":discoveries,"tier":tier,"legacy_access":legacy_access}
+	var data={"version":3,"gold":gold,"slot":slot,"jars":jars,"used":used,"completed":completed,"boost":boost,"boost_slot":boost_slot,"rate":boost_rate,"migrants":migrants,"supply":supply,"opened":opened,"flow":flow,"actor_uid":actor_uid,"discoveries":discoveries,"tier":tier,"legacy_access":legacy_access,"stock":stock,"contract":contract,"fulfilled":fulfilled,"reputation":reputation,"archive":archive}
 	var payload=JSON.stringify(data)
 	if web and JavaScriptBridge.get_interface("window").writeSave(payload):return
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
@@ -299,6 +320,46 @@ func save():
 	if FileAccess.file_exists(SAVE):
 		DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE),ProjectSettings.globalize_path(SAVE+".bak"))
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE+".tmp"),ProjectSettings.globalize_path(SAVE))
+func sell_with_photo():
+	var target=slot
+	await RenderingServer.frame_post_draw
+	if target!=slot:selling=false;return
+	var img=get_viewport().get_texture().get_image()
+	if img==null or img.is_empty():selling=false;notify("Could not photograph jar · Try again");return
+	img.resize(144,256,Image.INTERPOLATE_NEAREST)
+	finish_sale(Marshalls.raw_to_base64(img.save_png_to_buffer()))
+func finish_sale(photo:String):
+	var price=Commerce.sale_price(jar)
+	if price<=0:selling=false;return
+	archive.append({"name":jar.name,"price":price,"sold":Time.get_unix_time_from_system(),"photo":photo})
+	var original_name=jar.name
+	var old_season=jar.season
+	var old_stage=jar.stage
+	var rewarded=jar.get("exhibit_reward",false)
+	clear_wildlife()
+	clear_drops()
+	jar=fresh(slot)
+	Workshop.ensure(jar,slot)
+	Eco.ensure(jar)
+	jar.name=original_name
+	jar.season=old_season
+	jar.stage=old_stage
+	jar.unlocked=true
+	jar.vacant=true
+	jar.ever_exhibited=true
+	jar.exhibit_reward=rewarded
+	jars[slot]=jar
+	gold+=price
+	previous.clear()
+	redo.clear()
+	load_sim()
+	rebuild(true)
+	mode="View"
+	view()
+	selling=false
+	notify("Sold terrarium · +"+str(price)+" coins")
+	save()
+	sync_ui()
 func capture_preview():
 	if not web:return
 	var target_slot=slot
@@ -670,20 +731,35 @@ func sync_ui():
 	var tutorial=slot==0 and not jar.exhibited and not legacy_access
 	var step=0 if sim.count[2]<50 else 1 if sim.count[3]+sim.count[6]<80 else 2
 	if plant:step=3
-	var goals=Workshop.goals(jar,slot)
-	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health),j.name,j.exhibited,Workshop.hourly(j),int(j.stage)]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES,discoveries,tier,legacy_access,goals,jar.name,jar.exhibited,Workshop.COSTS,Workshop.hourly(jar)]
+	if time-goal_clock>.6 or goal_cache.is_empty():
+		goal_cache=Workshop.goals(jar,slot)
+		goal_clock=time
+	var goals=goal_cache
+	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health),j.name,j.exhibited,Workshop.hourly(j),int(j.stage),bool(j.get("vacant",false)),bool(j.get("ever_exhibited",j.exhibited))]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES,discoveries,tier,legacy_access,goals,jar.name,jar.exhibited,Workshop.COSTS,Workshop.hourly(jar),stock,Commerce.CONTRACTS,contract,fulfilled,reputation,archive.size(),Commerce.sale_price(jar),bool(jar.get("vacant",false)),pricebook]
 	JavaScriptBridge.get_interface("window").hud(JSON.stringify(info))
 func command(args):
 	var cmd=str(args[0])
 	pressed=false
 	until=0
+	goal_clock=-100.
 	inspect_data={}
+	if selling:return
 	if cmd.begins_with("jar"):
 		var s=int(cmd.substr(3))
 		if s<0 or s>=jars.size():return
-		if not jars[s].unlocked:
+		if jars[s].get("vacant",false):
+			var replacement=maxi(5,Workshop.COSTS[mini(int(jars[s].stage),4)])
+			if gold<replacement:
+				notify("Need "+str(replacement)+" coins for a replacement jar")
+				sync_ui()
+				return
+			gold-=replacement
+			jars[s].vacant=false
+			jars[s].unlocked=true
+			notify("Replacement container purchased")
+		elif not jars[s].unlocked:
 			var price=Workshop.COSTS[mini(s,4)]
-			if not legacy_access and (s==0 or not jars[s-1].exhibited):
+			if not legacy_access and (s==0 or not bool(jars[s-1].get("ever_exhibited",jars[s-1].exhibited))):
 				notify("Complete the previous terrarium first")
 				sync_ui()
 				return
@@ -694,7 +770,61 @@ func command(args):
 			gold-=price
 			jars[s].unlocked=true
 			tier=maxi(tier,int(jars[s].stage))
+			Commerce.grant(stock,tier)
 		open_jar(s)
+	elif cmd=="Buy item":
+		var n=str(args[1]) if args.size()>1 else ""
+		if not Commerce.stock_item(n) or not permitted(n):notify("Not available yet")
+		elif gold<Commerce.prices(n):notify("Not enough coins")
+		else:
+			gold-=Commerce.prices(n)
+			previous.clear()
+			redo.clear()
+			stock[n]=int(stock.get(n,0))+1
+			notify("Purchased "+n)
+	elif cmd=="Accept":
+		var c=Commerce.commission(str(args[1]) if args.size()>1 else "")
+		if c.is_empty() or c.id in fulfilled or (int(c.tier)>tier and not legacy_access):notify("Commission unavailable")
+		elif not contract.is_empty():notify("Finish your active commission")
+		elif not jar.exhibited:notify("Exhibit this jar before accepting")
+		else:
+			contract={"id":c.id,"jar":slot,"held":0.}
+			notify("Commission accepted · "+c.customer)
+	elif cmd=="Cancel commission":
+		contract={}
+		notify("Commission withdrawn")
+	elif cmd=="Claim commission":
+		if not contract.is_empty():
+			var c=Commerce.commission(contract.id)
+			if not c.is_empty() and contract.held>=c.seconds and Commerce.eligible(jars[int(contract.jar)],c):
+				gold+=int(c.reward)
+				reputation+=int(c.rep)
+				fulfilled.append(c.id)
+				contract={}
+				notify("Commission delivered · +"+str(c.reward)+" coins")
+			else:notify("Commission requirements not met")
+	elif cmd=="Archive":
+		if web:JavaScriptBridge.get_interface("window").receiveArchive(JSON.stringify(archive))
+	elif cmd=="Sell":
+		if Commerce.sale_price(jar)<=0:notify("Exhibit a healthy mature terrarium first")
+		elif not contract.is_empty() and int(contract.jar)==slot:notify("Finish or withdraw the commission first")
+		elif archive.size()>=30:notify("Archive full · Export your save before future sales")
+		else:
+			selling=true
+			if web:call_deferred("sell_with_photo")
+			else:finish_sale("")
+	elif cmd=="Expand":
+		if jars.size()>=12:notify("Workshop at current maximum size")
+		elif not jars[4].get("ever_exhibited",jars[4].exhibited):notify("Exhibit the winter garden first")
+		elif gold<50:notify("Shelf expansion costs 50 coins")
+		else:
+			gold-=50
+			var limit=8 if jars.size()<8 else 12
+			while jars.size()<limit:
+				var j=fresh(jars.size())
+				Workshop.ensure(j,jars.size())
+				jars.append(j)
+			notify("Workshop shelf expanded")
 	elif cmd=="Name":
 		var label=str(args[1]).strip_edges().left(28) if args.size()>1 else ""
 		if not label.is_empty():jar.name=label
@@ -703,6 +833,7 @@ func command(args):
 		if jar.exhibited:notify("Already on your windowsill")
 		elif goals.ready or (legacy_access and Workshop.maturity(jar)>0 and jar.health>=80.):
 			jar.exhibited=true
+			jar.ever_exhibited=true
 			if not jar.get("exhibit_reward",false):
 				gold+=5+int(jar.stage)*10
 				jar.exhibit_reward=true
@@ -749,6 +880,8 @@ func command(args):
 			if gold>=1:
 				gold-=1
 				supply[m]+=6000
+				previous.clear()
+				redo.clear()
 				notify("Refilled · 6000 grains")
 			else:notify("Refill costs 1 coin")
 	elif cmd=="Redo":
@@ -779,12 +912,14 @@ func command(args):
 			redo.append(snapshot())
 			restore(previous.pop_back())
 	elif cmd=="Clear":
+		if jar.get("vacant",false):return
 		remember()
 		clear_drops()
 		for m in range(1,mini(supply.size(),sim.count.size())):supply[m]+=sim.count[m]
 		clear_wildlife()
 		var old_name=jar.name
 		var rewarded=jar.get("exhibit_reward",false)
+		var ever=jar.get("ever_exhibited",false)
 		var old_season=jar.season
 		jar=fresh(slot)
 		Workshop.ensure(jar,slot)
@@ -792,6 +927,7 @@ func command(args):
 		jar.name=old_name
 		jar.season=old_season
 		jar.exhibit_reward=rewarded
+		jar.ever_exhibited=ever
 		Eco.ensure(jar)
 		inspect_data={}
 		jars[slot]=jar
@@ -809,28 +945,32 @@ func command(args):
 	elif cmd=="Sky":
 		if tier<4 and not legacy_access:notify("Seasonal weather unlocks with the winter garden")
 		else:weather=(weather+1)%3
-	elif cmd=="View" or cmd in MATERIAL_TO_ID or cmd in TOOLS or cmd in ROCKS or cmd in HOMES or cmd in ANIMALS or flora(cmd) or cmd in ["Inspect","Prune","Feed"]:
-		if permitted(cmd):mode=cmd;view()
+	elif cmd=="View" or cmd in MATERIAL_TO_ID or cmd in TOOLS or cmd in ROCKS or cmd in HOMES or cmd in ANIMALS or flora(cmd) or cmd in ["Inspect","Prune","Feed","Harvest"]:
+		if jar.get("vacant",false) and cmd!="View":notify("Buy a replacement jar from the shelf")
+		elif permitted(cmd):mode=cmd;view()
 		else:notify("Unlock another terrarium to use "+cmd)
 	save()
 	sync_ui()
 func snapshot():
 	flush_sim()
-	return [jar.duplicate(true),supply.duplicate()]
+	return [jar.duplicate(true),supply.duplicate(),stock.duplicate(true)]
 func restore(state):
 	clear_wildlife()
 	var rewarded=jar.get("exhibit_reward",false)
 	var named=jar.name
 	var exhibited=jar.exhibited
+	var ever=jar.get("ever_exhibited",false)
 	var credit=jar.credit
 	jar=state[0]
 	jar.exhibit_reward=rewarded
 	jar.name=named
 	jar.exhibited=exhibited
+	jar.ever_exhibited=ever
 	jar.credit=credit
 	Eco.ensure(jar)
 	inspect_data={}
 	supply=state[1]
+	if state.size()>2:stock=state[2]
 	jars[slot]=jar
 	load_sim()
 	rebuild(true)
@@ -879,7 +1019,11 @@ func _input(event):
 		var keys=[KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0,KEY_SPACE,KEY_M,KEY_Z]
 		if event.keycode in keys:command([["View","Sand","Soil","Water","Pebbles","Daisy","Maple","Cabin","Koi","Dig","Watch","Mist","Undo"][keys.find(event.keycode)]])
 func apply_tool():
+	goal_clock=-100.
 	last=time
+	if jar.get("vacant",false):
+		notify("Purchase a replacement container first")
+		return
 	if not permitted(mode):
 		notify("Unlock another terrarium first")
 		return
@@ -890,7 +1034,7 @@ func apply_tool():
 	flush_sim()
 	var stack=jar.layers[i]
 	last_hit=i
-	if mode in ["Inspect","Prune","Feed"]:
+	if mode in ["Inspect","Prune","Feed","Harvest"]:
 		if mode=="Feed" and Wild.water_at(sim,i)>=0:
 			food_points.append({"cell":Wild.water_at(sim,i),"time":time+40.})
 			notify("Food dropped · Watch fish approach")
@@ -908,7 +1052,14 @@ func apply_tool():
 		else:
 			var a=jar.items[closest]
 			var h=Eco.habitat(int(a[1]),jar.layers,jar.wet)
-			if mode=="Prune":
+			if mode=="Harvest":
+				if not flora(a[0]) or a[2]<1. or a[3].health<85.:notify("Harvest a healthy mature plant")
+				elif float(jar.age)-float(a[3].get("last_harvest",-86400.))<3600.:notify("Seeds regrow over an hour")
+				else:
+					a[3].last_harvest=jar.age
+					stock[a[0]]=int(stock.get(a[0],0))+1
+					notify("Collected one "+a[0]+" seed")
+			elif mode=="Prune":
 				if not flora(a[0]):notify("Only plants can be pruned")
 				elif a[3].health<=0:
 					jar.items.remove_at(closest)
@@ -980,8 +1131,18 @@ func apply_tool():
 							break
 		dirty=true
 		return
+	if Commerce.stock_item(mode) and int(stock.get(mode,0))<=0:
+		notify("Out of stock · Visit the shop")
+		return
 	if mode in ROCKS:
-		if sim.rock(i,ROCKS.find(mode)):
+		var placed=sim.rock(i,ROCKS.find(mode))
+		if not placed:
+			var candidates=Eco.nearby(i,3)
+			candidates.sort_custom(func(a,b):return pos(a).distance_to(pos(i))<pos(b).distance_to(pos(i)))
+			for p in candidates:
+				if p!=i and neighbours.has(p) and sim.rock(p,ROCKS.find(mode)):placed=true;break
+		if placed:
+			stock[mode]=int(stock[mode])-1
 			notify(mode+" dropped")
 		else:notify("Choose more open space")
 		return
@@ -1016,6 +1177,7 @@ func apply_tool():
 		notify("Already occupied  ·  Pick another spot")
 		return
 	jar.items.append([mode,i,0. if flora(mode) else 1.])
+	if Commerce.stock_item(mode):stock[mode]=int(stock[mode])-1
 	Eco.ensure(jar)
 	if mode in ANIMALS:record_discovery(mode)
 	if jar.health<=0:jar.health=35.
@@ -1037,6 +1199,7 @@ func circulate():
 		if best>=0 and sim.tops[int(source)]<Sim.H-2:
 			if sim.add(int(source),sim.tops[int(source)]+2,Sim.WATER):sim.dig(best)
 func ecology():
+	if jar.get("vacant",false):return
 	var result=evaluate_ecology(1.,boost_rate if boost>0 and slot==boost_slot else 1.)
 	if int(jar.age)%30==0:
 		var babies=Wild.breed(jar,sim)
@@ -1051,6 +1214,7 @@ func ecology():
 
 	if boost>0 and slot==boost_slot:boost=maxf(0.,boost-1.)
 	gold+=Workshop.accrue(jar,1.)
+	if not contract.is_empty() and int(contract.jar)==slot:Commerce.advance(contract,jar,1.)
 	if int(jar.age)%30==0:settle_offline()
 	if not jar.env.issues.is_empty() and time>=until:notify(jar.env.issues[0]+" · Inspect to diagnose")
 	if int(jar.age)%5==0:save()

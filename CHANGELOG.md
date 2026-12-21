@@ -22,3 +22,8 @@ Empty first jar, slower growth, 46 selectable models and revamped glass/wooden l
 - New saves begin with one basic empty jar. Complete construction and cultivation objectives, name it and place it on the windowsill.
 - Unlock the pond, stream, home and winter stages by exhibiting the previous jar and purchasing the next container.
 - Exhibition earnings depend on actual maturity, health and diversity; inactive jars progress with bounded offline updates.
+
+## Botanical workshop
+- Shared limited stock, garden shop, stage kits, seed harvest, named timed commissions and reputation.
+- Sell healthy exhibited jars with a permanent rendered photo, purchase replacements, expand shelves after the winter milestone.
+- Fixed rock spawn against adjacent tall material; improved placement reliability.

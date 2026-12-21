@@ -13,3 +13,5 @@
 - Phase 7 wildlife first pass: connected-water navigation and land movement, persistent actors, articulated tails/wings, feeding, conditional breeding and species journal. Headless tests verify isolated ponds, paths, autonomous position changes, actor identity through rebuild, feeding and reproduction.
 
 - Phase 8 first loop: new saves restrict access to basic starter content, staged exhibition goals, naming, concrete jar purchases, gradual unlocks and passive income from displayed ecosystems. Existing advanced saves keep access. Headless tests verify all progression, rewards cannot be claimed twice and inactive exhibition income is retained.
+
+- Phase 9 commerce first pass: shared finite miniature/seed inventory, purchases and stage kits, renewable seed harvesting, named timed health commissions, reputation, irreversible sales with archived photograph, replacement containers and shelf capacity expansions. Native transaction tests pass. Phase 8 browser test surfaced an unsuccessful stone drop; physics spawn now clears the entire rock footprint and nearby placement retries.

@@ -5,3 +5,6 @@ Nature's Touch is now a one-time 240×/25s tutorial ability. Routine grow light 
 
 ## Windowsill loop
 Exhibit the first mature and healthy jar after gravel, soil, stone, seed and mist objectives. First bloom grants 5 coins, first exhibit 5. The next jars cost 5, 15, 25 and 40 coins, and exhibit milestones pay 15, 25, 35 and 45. Each displayed jar earns real-time income computed from mature species, health, diversity, fish, buildings and functioning springs, one credit remainder per jar. Duplicate species have diminished returns and unhealthy habitats earn less. Inactive displayed jars earn through bounded offline ecology. The workshop shop/commissions/sales follow next.
+
+## Commerce
+Finite vegetation/animal/stone/architecture stock; kits when each progression stage is bought. Small seed packs and materials can be replenished with coins. Harvest mature healthy plants once per hour for one seed. Four authored commissions require continuous qualifying health and habitat for 10–60 real minutes, with a reward and reputation once per commission. Sell an exhibited mature jar for a price based on hourly income and contents; sale clears it permanently, stores a photo, leaves a vacant slot purchasable as a replacement. Expand from five to eight then twelve slots for 50 coins after the winter exhibition. Prices and thresholds are preliminary.

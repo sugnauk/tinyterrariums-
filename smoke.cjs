@@ -40,8 +40,11 @@ const {PNG}=require('pngjs');
   await pour('Gravel',[201,427],8);
   await pour('Soil',[201,427],12);
   await tap('Pebbles');
-  await page.touchscreen.tap(251,428);
-  await page.waitForTimeout(1700);
+  for(const xy of [[250,448],[246,470],[225,455],[189,470],[168,451]]){
+   if((await read()).jars[0].layers.some(s=>/[1-8]/.test(s)))break;
+   await page.touchscreen.tap(...xy);await page.waitForTimeout(700)
+  }
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tiny-terrariums-v3')).jars[0].layers.some(s=>/[1-8]/.test(s)),{},{timeout:12000});
   await tap('Daisy');
   await tap('Open seeds');
   for(let k=0;k<5;k++){
@@ -75,6 +78,11 @@ const {PNG}=require('pngjs');
   await page.screenshot({path:'shelf.png'});
   await page.getByText('Still Water',{exact:true}).tap();
   await page.waitForFunction(()=>document.querySelector('h1').textContent==='Still Water');
+  const stockBefore=(await read()).stock.Moss;
+  await page.tap('#shelf');await tap('Shop');
+  await tap('Buy Moss');
+  await page.waitForFunction(v=>JSON.parse(localStorage.getItem('tiny-terrariums-v3')).stock.Moss===v+1,stockBefore);
+  await page.screenshot({path:'shop.png'});await tap('Close shop');
   await tap('Terrain');
   await pour('Gravel',[201,427],5);
   await pour('Soil',[201,427],6);
@@ -140,6 +148,16 @@ const {PNG}=require('pngjs');
   await page.tap('#shelf');await tap('Field journal ›');
   if(!await page.getByText('Koi',{exact:true}).isVisible())throw Error('Expected wildlife discovery');
   await tap('Close journal');
+  await page.tap('#shelf');await page.getByText('Little Meadow',{exact:true}).tap();
+  await page.waitForFunction(()=>document.querySelector('h1').textContent==='Little Meadow');
+  await page.tap('#shelf');page.once('dialog',d=>d.accept());
+  await page.locator('#sellJar').tap();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tiny-terrariums-v3')).archive.length===1);
+  await page.tap('#shelf');await tap('Archive');
+  await page.waitForSelector('#archivePanel[open]');
+  if(!await page.getByText('Little Meadow',{exact:true}).isVisible())throw Error('Sold jar archive missing');
+  const ad=await read();if(!ad.archive[0].photo||!ad.jars[0].vacant)throw Error('Missing archive photograph or sale did not clear');
+  await page.screenshot({path:'archive.png'});await tap('Close archive');
   if(errors.length)throw Error(errors.join('\n'));
   console.log('PASS: gated starter, actual seed placement, diagnostics, tutorial, exhibition, next jar, water, undo/redo, ambient, save, wildlife journal');
  }catch(e){try{const pages=browser.contexts()[0].pages();await pages[0].screenshot({path:'failure.png'});console.error('last HUD',await pages[0].locator('#hint').textContent(),await pages[0].locator('#progress').textContent());}catch{}throw e}finally{await browser.close()}

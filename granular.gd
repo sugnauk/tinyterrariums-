@@ -242,8 +242,18 @@ func register(group:Array):
 func rock(p:int,type:int)->bool:
 	var xx=p%N
 	var zz=p/N
-	var h=mini(H-12,maxi(6,tops[p]+5))
 	var radius=2 if type==0 else 3
+	# Spawn above the highest surface covered by the whole rock, not only the aim point.
+	var peak=0
+	for z in range(-radius,radius+1):
+		for x in range(-radius,radius+1):
+			if x*x+z*z>radius*radius:continue
+			if xx+x<0 or xx+x>=N or zz+z<0 or zz+z>=N:return false
+			var q=xx+x+(zz+z)*N
+			if not bounds[q]:return false
+			peak=maxi(peak,tops[q])
+	var h=maxi(6,peak+3)
+	if h+(3 if type==0 else 6)>=H:return false
 	var group=[]
 	for z in range(-radius,radius+1):
 		for x in range(-radius,radius+1):

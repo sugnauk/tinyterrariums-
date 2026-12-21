@@ -7,3 +7,5 @@
 13–17: genetics, fantasy, audio/sharing, optimization, commercial readiness.
 
 8: first complete exhibition loop implemented with five progressively gated jars. 9: richer workshop commerce and expansion next.
+
+9: first commerce milestone with shared stock, shop, commissions, sales, permanent archive and shelf expansion. Later physical workshop geometry/customization pending.
