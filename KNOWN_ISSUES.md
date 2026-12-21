@@ -9,3 +9,5 @@
 
 - Ecology is a simplified local substrate sample model; humidity and nutrients are aggregated approximations rather than full diffusion. Roots are visualized in the inspection panel rather than through opaque terrain. Pruning trims growth percentage rather than individual branch topology.
 - Rain and mist influence moisture but are not added as physical water cells. Fish habitat and oxygen quality need further per-reservoir refinement.
+
+- Wildlife uses local bounded path searches, not full-body fluid dynamics. Large fish can clip narrow gaps, flocking and lily hiding are still planned, and drained habitat strands fish rather than teleporting them. Land creatures do not yet climb trees or buildings. Food particles and active routes are transient; creature anchor/health/age are saved. Breeding currently requires online simulation and mature suitable pairs; full genetics comes later.

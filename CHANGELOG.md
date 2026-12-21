@@ -12,3 +12,8 @@ Empty first jar, slower growth, 46 selectable models and revamped glass/wooden l
 - Species-specific germination and maturation; Nature's Touch accelerates tutorial only.
 - Local connected roots, plant/animal health, moisture, air humidity, temperature, fertility, oxygen, quality, light, pruning and inspection.
 - Offline ecology bounded to three days and safeguarded from irreversible death.
+
+## Wildlife update
+- Fish follow routes through physical water cells, with varied patterns, tail movement, actual feeding and breeding.
+- Land animals step over adjacent terrain; insects visit flowers with animated wings.
+- Transparent water surfaces and a persistent field journal.

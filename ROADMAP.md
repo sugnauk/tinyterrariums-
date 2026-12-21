@@ -2,6 +2,6 @@
 0: audited v2, verified previous deployed build, retained 46 models and legacy growth. 
 1: existing pixel-art foundation, removable animated lid, zoom and package overlays; rendering presets/advanced shader work incomplete.
 2–4: first granular construction milestone: packed lattice, chunk rendering, finite supplies, bag opening, water, clay, mud, stones, hand tools, recirculating springs. Continue physics and mobile profiling before declaring these phases complete.
-5–6: living garden first pass: germination, species timings, connected roots, health, recovery, local diagnostics, climate and offline ecology. 7–8: wildlife and complete first-jar progression next.
+5–6: living garden first pass: germination, species timings, connected roots, health, recovery, local diagnostics, climate and offline ecology. 7: connected wildlife first pass. 8: complete first-jar progression next.
 9–12: physical workshop, economy, architecture support, incubators, content expansion.
 13–17: genetics, fantasy, audio/sharing, optimization, commercial readiness.

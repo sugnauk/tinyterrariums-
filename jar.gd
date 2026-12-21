@@ -24,6 +24,11 @@ var tick=0.
 var ambient=false
 
 var fish=[]
+const Wild=preload("res://wildlife.gd")
+var wildlife_root=Node3D.new()
+var actor_uid=0
+var discoveries={}
+var food_points=[]
 var effects=[]
 var falling=[]
 var previous=[]
@@ -101,6 +106,7 @@ func _ready():
 	add_child(world)
 	add_child(terrain)
 	add_child(objects)
+	add_child(wildlife_root)
 	add_child(drops)
 	add_child(motes)
 	var layer=CanvasLayer.new()
@@ -150,6 +156,8 @@ func _ready():
 		supply=data.get("supply",supply)
 		opened=data.get("opened",{})
 		flow=int(data.get("flow",2))
+		actor_uid=int(data.get("actor_uid",0))
+		discoveries=data.get("discoveries",{})
 		for j in jars:
 			if not j.has("springs"):j["springs"]=[]
 			if not j.has("rocks"):j["rocks"]=[]
@@ -220,6 +228,7 @@ func open_jar(s):
 		flush_sim()
 		jar.stamp=Time.get_unix_time_from_system()
 	slot=s
+	clear_wildlife()
 	jar=jars[s]
 	if not jar.has("springs"):jar.springs=[]
 	load_sim()
@@ -250,7 +259,7 @@ func save():
 	flush_sim()
 	jar.stamp=Time.get_unix_time_from_system()
 	jar.weather=weather
-	var data={"version":3,"gold":gold,"slot":slot,"jars":jars,"used":used,"completed":completed,"boost":boost,"boost_slot":boost_slot,"rate":boost_rate,"migrants":migrants,"supply":supply,"opened":opened,"flow":flow}
+	var data={"version":3,"gold":gold,"slot":slot,"jars":jars,"used":used,"completed":completed,"boost":boost,"boost_slot":boost_slot,"rate":boost_rate,"migrants":migrants,"supply":supply,"opened":opened,"flow":flow,"actor_uid":actor_uid,"discoveries":discoveries}
 	var payload=JSON.stringify(data)
 	if web and JavaScriptBridge.get_interface("window").writeSave(payload):return
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
@@ -468,21 +477,28 @@ func creature(kind):
 	var k=ANIMALS.find(kind)
 	var c=Color(["fff5db","ff9729","43bdea","ea7992","fff4d3","b97738","7ebb48","f4c443","fa8b33","a76439","a6bb48","cb5434"][k])
 	if k<4:
-		shape(Vector3.ZERO,Vector3(.42,.15,.17),c)
-		shape(Vector3(.21,0,0),Vector3(.08,.11,.126),c)
-		for i in 2:
-			shape(Vector3(.115-i*.216,.061,0),Vector3(.09,.05,.174),["f55227","ffd539","192a62","bc3357"][k])
+		var mark=Color(["de492e","f6d66d","223f75","9e3b63"][k])
+		shape(Vector3(.015,0,0),Vector3(.37,.14,.15),c,1)
+		shape(Vector3(.115,0,0),Vector3(.21,.13,.14),c,1)
+		shape(Vector3(-.13,0,0),Vector3(.19,.097,.102),c.darkened(.06),1)
+		for i in (3 if k==0 else 2):
+			var x=rng.randf_range(-.125,.105)
+			var z=rng.randf_range(-.039,.039)
+			shape(Vector3(x,.056,z),Vector3(rng.randf_range(.064,.106),.037,.088),mark,1,Vector3(0,rng.randf(),0))
+			if k==0 and i==1:shape(Vector3(x-.035,.038,z-.035),Vector3(.067,.061,.053),"322e3c",1)
+		shape(Vector3(-.04,.081,0),Vector3(.13,.069,.022),c.lightened(.18),1,Vector3(0,0,-.25))
 		for side in [-1,1]:
-			shape(Vector3(-.262,0,.046*side),Vector3(.14,.05,.082),c.darkened(.1),0,Vector3(0,side*.58,0))
-			shape(Vector3(.024,0,.12*side),Vector3(.1,.02,.105),c.lightened(.25))
-			shape(Vector3(.16,.036,.089*side),Vector3.ONE*.042,"171928")
+			shape(Vector3(.025,-.028,.096*side),Vector3(.13,.019,.11),c.lightened(.16),1,Vector3(side*.18,side*.42,0))
+			shape(Vector3(.168,.025,.064*side),Vector3.ONE*.036,"171928",1)
+			shape(Vector3(.174,.034,.077*side),Vector3.ONE*.012,"fff8de")
+		shape(Vector3(.219,-.025,0),Vector3(.019,.019,.048),c.darkened(.25),1)
 		return
 	if k in [7,8,11]:
-		shape(Vector3.ZERO,Vector3(.24,.132,.13),"332131")
+		shape(Vector3.ZERO,Vector3(.20,.10,.11),"332131",1)
+		shape(Vector3(.10,0,0),Vector3(.09,.088,.09),c,1)
 		for side in [-1,1]:
-			shape(Vector3(0,.065,.107*side),Vector3(.17,.085,.135),c if k!=7 else Color("fff2c6"),0,Vector3(side*-.57,0,0))
-			shape(Vector3(.027,.062,.137*side),Vector3.ONE*.066,"ffcd43" if k==7 else "51234a")
-		shape(Vector3(-.05,0,0),Vector3(.069,.15,.147),c)
+			shape(Vector3(.13,.025,side*.039),Vector3.ONE*.025,"201d29",1)
+			branch(Vector3(.12,.02,side*.03),Vector3(.18,.074,side*.065),.013,"332131")
 		return
 	shape(Vector3(0,.146,0),Vector3(.405,.237,.278),c)
 	shape(Vector3(.165,.247,0),Vector3(.232,.213,.26),c)
@@ -554,7 +570,6 @@ func rebuild(full=false):
 		finish(world)
 		vessel()
 	for child in objects.get_children():child.queue_free()
-	fish.clear()
 	effects.clear()
 	begin()
 	for item in jar.items:
@@ -567,13 +582,11 @@ func rebuild(full=false):
 		var starts=[batches[0].size(),batches[1].size(),batches[2].size()]
 		if Eco.living(name_id) and item.size()<4:Eco.ensure(jar)
 		var hp=float(item[3].health) if Eco.living(name_id) else 100.
-		if name_id in ANIMALS and hp<=0:continue
 		if name_id in ANIMALS:
-			var body=Node3D.new()
-			body.position=p
-			objects.add_child(body)
-			fish.append([body,fish.size(),p,name_id])
-		elif name_id in ROCKS:mineral(p,name_id)
+			if hp>0:record_discovery(name_id)
+			continue
+		if flora(name_id) and growth>=1. and hp>0:record_discovery(name_id)
+		if name_id in ROCKS:mineral(p,name_id)
 		elif name_id in HOMES:home(p,name_id)
 		elif flora(name_id):
 			var phase=Eco.stage(item)
@@ -598,10 +611,7 @@ func rebuild(full=false):
 						batches[k][b][1]=batches[k][b][1].lerp(Color("978047"),(88.-hp)/105.)
 
 	finish(objects)
-	for f in fish:
-		begin()
-		creature(f[3])
-		finish(f[0])
+	sync_wildlife()
 	dirty=false
 func notify(msg):
 	status=msg
@@ -621,7 +631,7 @@ func sync_ui():
 	var tutorial=slot==0 and not completed
 	var step=0 if sim.count[2]<50 else 1 if sim.count[3]+sim.count[6]<80 else 2
 	if plant:step=3
-	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health)]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES]
+	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health)]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES,discoveries]
 	JavaScriptBridge.get_interface("window").hud(JSON.stringify(info))
 func command(args):
 	var cmd=str(args[0])
@@ -709,6 +719,7 @@ func command(args):
 		remember()
 		clear_drops()
 		for m in range(1,mini(supply.size(),sim.count.size())):supply[m]+=sim.count[m]
+		clear_wildlife()
 		jar=fresh(1)
 		Eco.ensure(jar)
 		inspect_data={}
@@ -733,6 +744,7 @@ func snapshot():
 	flush_sim()
 	return [jar.duplicate(true),supply.duplicate()]
 func restore(state):
+	clear_wildlife()
 	jar=state[0]
 	Eco.ensure(jar)
 	inspect_data={}
@@ -794,6 +806,10 @@ func apply_tool():
 	var stack=jar.layers[i]
 	last_hit=i
 	if mode in ["Inspect","Prune","Feed"]:
+		if mode=="Feed" and Wild.water_at(sim,i)>=0:
+			food_points.append({"cell":Wild.water_at(sim,i),"time":time+40.})
+			notify("Food dropped · Watch fish approach")
+			return
 		var closest=-1
 		var dist=10.
 		for a in jar.items.size():
@@ -821,6 +837,12 @@ func apply_tool():
 				else:notify("Pruning not needed")
 			elif mode=="Feed":
 				if flora(a[0]):notify("Plants need fertile substrate")
+				elif a[0] in AQUATIC:
+					var cell=Wild.water_at(sim,i)
+					if cell>=0:
+						food_points.append({"cell":cell,"time":time+40.})
+						notify("Food dropped · Watch fish approach")
+					else:notify("Drop food into the pond")
 				else:a[3].hunger=minf(100.,a[3].hunger+30.);notify("Fed "+a[0])
 			else:
 				inspect_data={"name":a[0],"stage":Eco.stage(a),"health":a[3].health,"moisture":h.moisture,"fertility":h.fertility,"drainage":h.drainage,"roots":a[3].roots.size(),"root_cells":a[3].roots,"issue":a[3].issue,"age":a[3].age,"hunger":a[3].hunger,"duration":duration(a[0]) if flora(a[0]) else 0,"growth":a[2],"depth":h.depth}
@@ -881,7 +903,7 @@ func apply_tool():
 	if jar.items.size()>=72:
 		notify("Jar full · Dig to remove an object")
 		return
-	if mode in AQUATIC and not stack.ends_with("www"):
+	if mode in AQUATIC and Wild.water_at(sim,i)<0:
 		notify("Fish need at least three layers of water")
 		return
 	if flora(mode) and not seed_open.has(mode):
@@ -901,6 +923,7 @@ func apply_tool():
 		return
 	jar.items.append([mode,i,0. if flora(mode) else 1.])
 	Eco.ensure(jar)
+	if mode in ANIMALS:record_discovery(mode)
 	if jar.health<=0:jar.health=35.
 	dirty=true
 	if slot==0 and not completed and flora(mode):
@@ -921,6 +944,17 @@ func circulate():
 			if sim.add(int(source),sim.tops[int(source)]+2,Sim.WATER):sim.dig(best)
 func ecology():
 	var result=evaluate_ecology(1.,boost_rate if boost>0 and slot==boost_slot else 1.)
+	if int(jar.age)%30==0:
+		var babies=Wild.breed(jar,sim)
+		for baby in babies:
+			jar.items.append(baby)
+			record_discovery(baby[0]+" offspring")
+			notify("New "+baby[0]+" fry discovered")
+			dirty=true
+	if result.matured:
+		for a in jar.items:
+			if flora(a[0]) and a[2]>=1:record_discovery(a[0])
+
 	if boost>0 and slot==boost_slot:boost=maxf(0.,boost-1.)
 	if result.alive and jar.health>=70. and jar.env.issues.is_empty():
 		jar.coins+=minf(result.alive,5.)
@@ -929,21 +963,147 @@ func ecology():
 			jar.coins-=120.
 	if not jar.env.issues.is_empty() and time>=until:notify(jar.env.issues[0]+" · Inspect to diagnose")
 	if int(jar.age)%5==0:save()
-func animate_animals():
+func record_discovery(n:String):
+	if not discoveries.has(n):
+		discoveries[n]={"found":Time.get_unix_time_from_system(),"kind":"Wildlife" if n.split(" ")[0] in ANIMALS else "Plants"}
+func clear_wildlife():
+	for child in wildlife_root.get_children():child.queue_free()
+	fish.clear()
+	food_points.clear()
+func sync_wildlife():
+	Eco.ensure(jar)
+	var present={}
+	for item in jar.items:
+		if item[0] not in ANIMALS or item[3].health<=0:continue
+		var d:Dictionary=item[3]
+		if not d.has("uid"):
+			actor_uid+=1
+			d.uid=actor_uid
+		var id=int(d.uid)
+		present[id]=true
+		var known=false
+		for f in fish:
+			if f.id==id:
+				f.item=item
+				known=true
+				break
+		if known:continue
+		var body=Node3D.new()
+		wildlife_root.add_child(body)
+		var water=item[0] in AQUATIC
+		var p=int(item[1])
+		var cell=Wild.water_at(sim,p) if water else p
+		body.position=Wild.location(sim,cell,water) if cell>=0 else pos(p)+Vector3.UP*height(p)
+		rng.seed=id*7469+27
+		begin()
+		creature(item[0])
+		finish(body)
+		var tail=Node3D.new()
+		body.add_child(tail)
+		if water:
+			tail.position=Vector3(-.185,0,0)
+			begin()
+			var tint=Color("fff0cc") if item[0]=="Koi" else Color("df944f") if item[0]=="Goldfish" else Color("81c7d7")
+			for side in [-1,1]:
+				shape(Vector3(-.069,0,side*.038),Vector3(.155,.028,.085),tint,1,Vector3(0,side*.52,0))
+				shape(Vector3(-.092,.025,side*.051),Vector3(.076,.018,.042),tint.lightened(.14),1)
+			finish(tail)
+		var wings=[]
+		if item[0] in WINGS:
+			for side in [-1,1]:
+				var wing=Node3D.new()
+				body.add_child(wing)
+				wing.position=Vector3(0,.035,side*.041)
+				begin()
+				var c=Color("f4d380") if item[0]=="Bee" else Color("f6984c") if item[0]=="Butterfly" else Color("d85543")
+				shape(Vector3(-.004,0,side*.073),Vector3(.15,.024,.16),c,1)
+				shape(Vector3(-.025,.012,side*.10),Vector3(.064,.018,.074),Color("ffe7a2") if item[0]!="Ladybird" else Color("422526"),1)
+				finish(wing)
+				wings.append(wing)
+		var f={"id":id,"body":body,"tail":tail,"wings":wings,"item":item,"cell":cell,"route":[],"clock":0.,"wait":0.,"speed":0.,"heading":Vector3.RIGHT,"goal":body.position,"phase":float(id)*1.7,"serial":0}
+		fish.append(f)
+	for k in range(fish.size()-1,-1,-1):
+		if not present.has(fish[k].id):
+			fish[k].body.queue_free()
+			fish.remove_at(k)
+func animate_animals(dt:float):
+	for k in range(food_points.size()-1,-1,-1):
+		if time>food_points[k].time or not Wild.wet(sim,food_points[k].cell):food_points.remove_at(k)
 	for f in fish:
-		var t=time*.66+f[1]*2.7
-		var water=f[3] in AQUATIC
-		var fly=f[3] in WINGS
-		var radius=.81 if water or fly else .26
-		if f[3]=="Snail":t*=.18
-		var q=f[2]+Vector3(radius*sin(t),0,radius*.51*cos(t))
-		var i=index(q)
-		if neighbours.has(i) and (fly or jar.layers[i].ends_with("w")==water):
-			q.y=height(i)+(.044 if water else 0.)
-			if fly:q.y+=.84+.28*sin(t*3)
-			elif not water:q.y+=max(0,sin(t*5))*(.12 if f[3] in ["Rabbit","Frog"] else .023)
-			f[0].rotation.y=atan2(.51*sin(t),cos(t))+.09*sin(t*12)
-			f[0].position=q
+		var a:Array=f.item
+		var n:String=a[0]
+		var d:Dictionary=a[3]
+		var body:Node3D=f.body
+		var water=n in AQUATIC
+		var fly=n in WINGS
+		f.clock+=dt
+		var vitality=clampf(float(d.health)/100.,.15,1.)
+		var scale_factor=clampf(.45+float(d.age)/172800.,.45,1.) if d.get("juvenile",false) else 1.
+		body.scale=Vector3.ONE*scale_factor
+		if fly:
+			for k in f.wings.size():f.wings[k].rotation.x=(1. if k==0 else -1.)*(.35+sin(time*22.+f.phase)*.8)
+			if f.clock>3.5:
+				f.clock=0.
+				var flowers=jar.items.filter(func(it):return flora(it[0]) and it[2]>.74 and it[3].health>65)
+				var p:int=int(a[1]) if flowers.is_empty() else int(flowers[int(f.phase+time)%flowers.size()][1])
+				f.goal=pos(p)+Vector3.UP*(height(p)+.48+fmod(f.phase+time,.5))
+			var target:Vector3=f.goal
+			body.position=body.position.move_toward(target+Vector3.UP*(.11*sin(time*3.+f.phase)),dt*.43*vitality)
+			if body.position.distance_to(target)<.18:d.hunger=minf(100.,d.hunger+dt*.2)
+			var v=target-body.position
+			if v.length()>.03:body.rotation.y=lerp_angle(body.rotation.y,atan2(-v.z,v.x),dt*4.)
+			continue
+		var cell:int=f.cell
+		if water and not Wild.wet(sim,cell):
+			# A drained pond cannot teleport fish to another pond.
+			cell=Wild.water_at(sim,int(a[1]))
+			f.cell=cell
+			f.route=[]
+			if cell<0:
+				body.position.y=height(int(a[1]))+.03
+				body.rotation.z=.25
+				continue
+			body.position=Wild.location(sim,cell,true)
+		elif not water and sim.surface(int(a[1])) in [0,Sim.WATER]:
+			f.route=[]
+			continue
+		if not f.route.is_empty() and not f.route[0] in Wild.neighbours(sim,cell,water):
+			f.route=[]
+		var meal=-1
+		if water and not food_points.is_empty() and d.hunger<98.:
+			for idx in food_points.size():
+				var food:int=food_points[idx].cell
+				if body.position.distance_to(Wild.location(sim,food,true))<.2:
+					d.hunger=minf(100.,d.hunger+30.)
+					food_points.remove_at(idx)
+					f.route=[]
+					break
+				if body.position.distance_to(Wild.location(sim,food,true))<1.8:meal=food
+		if f.route.is_empty():
+			f.wait-=dt
+			if f.wait<=0.:
+				f.serial+=1
+				f.route=Wild.route(sim,cell,water,int(f.id)*671+int(f.serial)*7,f.heading,meal)
+				f.wait=.15+fmod(f.phase+time,1.4)
+		if f.route.is_empty():
+			f.speed=move_toward(float(f.speed),0.,dt*.5)
+			continue
+		var desired=Wild.location(sim,int(f.route[0]),water)
+		var delta=desired-body.position
+		var horizontal=Vector3(delta.x,0,delta.z)
+		var speed=.31 if water else .055 if n=="Snail" else .19 if n=="Turtle" else .35
+		f.speed=move_toward(float(f.speed),speed*vitality,dt*.55)
+		if horizontal.length()>.005:
+			f.heading=horizontal.normalized()
+			body.rotation.y=lerp_angle(body.rotation.y,atan2(-horizontal.z,horizontal.x),minf(1.,dt*5.))
+		body.rotation.z=lerpf(body.rotation.z,clampf(delta.y*.8,-.22,.22),minf(1.,dt*4.))
+		body.position=body.position.move_toward(desired,dt*float(f.speed))
+		if water:f.tail.rotation.y=sin(time*(5.+f.speed*16.)+f.phase)*(.17+f.speed)
+		if body.position.distance_to(desired)<.012:
+			f.cell=int(f.route.pop_front())
+			a[1]=int(f.cell)%Sim.PLANE
+			body.position=desired
+			if f.route.is_empty():f.wait=.25+fmod(time+f.phase,1.4)
 func _process(dt):
 	time+=dt
 	if ambient:
@@ -980,7 +1140,7 @@ func _process(dt):
 	if save_clock>=12.:
 		save_clock=0.
 		save()
-	animate_animals()
+	animate_animals(dt)
 	glints.queue_redraw()
 	tick+=dt
 	if tick>.125:
@@ -1007,11 +1167,15 @@ func particles():
 				var pt=c+Vector3(sin(j*4.+k),cos(j*2.),0)*t*.12
 				shape(pt.snapped(Vector3.ONE*.025),Vector3.ONE*(.054+.046*sin(PI*t)-.043*t),["b7a3ad","d4c1c1","ffdec5"][j%3])
 	for f in fish:
-		if f[3] not in AQUATIC:continue
-		for k in 7:
-			var a=k*.897
-			var t=fmod(time*.58,1.)
-			shape(f[0].position+Vector3(cos(a)*(.26+.26*t),-.034,sin(a)*(.24+.15*t)),Vector3(.075,.018,.025),"94e2dd")
+		if f.item[0] not in AQUATIC or f.cell<0:continue
+		if height(int(f.item[1]))-f.body.position.y>.19:continue
+		for k in 4:
+			var ang=k*TAU/4
+			var t=fmod(time*.58+f.phase,1.)
+			shape(Vector3(f.body.position.x,height(int(f.item[1]))+.007,f.body.position.z)+Vector3(cos(ang)*(.12+.22*t),0,sin(ang)*(.12+.15*t)),Vector3(.036,.009,.021),"94e2dd")
+	for food in food_points:
+		var p=Wild.location(sim,food.cell,true)
+		shape(Vector3(p.x,height(food.cell%Sim.PLANE)+.015,p.z),Vector3(.04,.028,.04),"d6ae6a",1)
 	for k in ((0 if jar.items.is_empty() else 12) if weather==0 else 100):
 		var a=k*37.72
 		var p=Vector3(sin(a),0,cos(a))*(.3+fmod(k*1.492,2.35))

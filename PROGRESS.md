@@ -8,3 +8,6 @@
 ## Living garden
 - Phase 5–6 first pass: real-time species timings, seed packets, growth stages, individual health, substrate-connected roots, pruning, light and local inspection, offline health protection and persistent environmental data.
 - Headless ecology regression tests: normal growth, connected roots, tutorial acceleration, stress/recovery, online death, offline protection, stocking and save migration.
+
+- Phase 5–6 deployed successfully as b46ef09 (Actions 50859241919); browser smoke tested actual mobile seed placement and plant diagnostics.
+- Phase 7 wildlife first pass: connected-water navigation and land movement, persistent actors, articulated tails/wings, feeding, conditional breeding and species journal. Headless tests verify isolated ponds, paths, autonomous position changes, actor identity through rebuild, feeding and reproduction.

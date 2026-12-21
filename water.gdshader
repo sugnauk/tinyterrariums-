@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded,cull_disabled;
+render_mode unshaded,cull_disabled,depth_draw_never;
 global uniform float daylight;
 varying vec3 p;
 varying vec3 n;
@@ -13,4 +13,5 @@ void fragment(){
  vec3 c=pigment*(n.y>.5?1.13:.77);
  c+=vec3(.19,.44,.38)*glint*(n.y>.5?1.:.25);
  ALBEDO=(c+edge)*mix(vec3(.46,.64,.92),vec3(1.),daylight);
+ ALPHA=clamp(.57+glint*.28+(n.y>.5?0.:.1),.56,.82);
 }

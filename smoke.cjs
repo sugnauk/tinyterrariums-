@@ -82,6 +82,24 @@ const {PNG}=require('pngjs');
   await reloaded;
   await page.waitForSelector('#load',{state:'hidden',timeout:60000});
   await page.waitForFunction(()=>document.querySelector('h1').textContent==='Petal Spring');
+  // Load a deterministic habitat fixture via the normal save path, not a gameplay cheat.
+  await page.evaluate(()=>{
+   const d=JSON.parse(localStorage.getItem('tiny-terrariums-v3')),j=d.jars[1];
+   for(let z=12;z<=36;z++)for(let x=12;x<=36;x++){
+    const p=z*49+x,rr=Math.hypot(x-24,z-24);if(rr>12)continue;
+    j.layers[p]=rr<9?'ccwwwwww':'ccdddddd';
+   }
+   j.items=[['Koi',1200,1],['Koi',1204,1],['Lily',1205+49*4,1],['Fern',1210,1],['Daisy',1200-49*10,1]];
+   j.wet=65;j.health=100;j.stamp=Date.now()/1000;
+   localStorage.setItem('tiny-terrariums-v3',JSON.stringify(d));
+  });
+  await page.reload();
+  await page.waitForSelector('#load',{state:'hidden',timeout:60000});
+  await page.waitForTimeout(2300);
+  await page.screenshot({path:'wildlife.png'});
+  await page.tap('#shelf');await tap('Field journal ›');
+  if(!await page.getByText('Koi',{exact:true}).isVisible())throw Error('Expected wildlife discovery');
+  await tap('Close journal');
   if(errors.length)throw Error(errors.join('\n'));
   console.log('PASS: empty jar, packaging, mobile pouring, terrain, water, undo, redo, ambient, save');
  }finally{await browser.close()}
