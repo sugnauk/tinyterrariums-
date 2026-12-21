@@ -33,8 +33,13 @@ jobs:
       - name: Browser smoke test
         run: |
           python3 -m http.server 8127 --directory build --bind 127.0.0.1 &
-          npm install --no-save playwright-core@1.56.1
+          npm install --no-save playwright-core@1.56.1 pngjs@7.0.0
           node smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playtest-frame
+          path: playtest.png
       - uses: actions/upload-artifact@v4
         with:
           name: tiny-terrariums-web

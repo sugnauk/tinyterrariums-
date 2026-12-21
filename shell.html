@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Tiny Terrariums</title>
+<link rel="icon" href="data:,"><title>Tiny Terrariums</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:radial-gradient(ellipse at 50% 43%,#29484a,#101e25 72%);display:grid;place-items:center;height:100dvh;color:#fff3d6;font:500 3.5cqw system-ui;overflow:hidden}
@@ -111,5 +111,9 @@ await ctx.resume()
 }else if(ctx.state==='running')await ctx.suspend();else await ctx.resume()
 $('audio').innerHTML=icon(ctx.state==='running'?'audio':'mute')}
 const config=$GODOT_CONFIG
-new Engine(config).startGame({onProgress:(a,b)=>{if(b){$('bar').max=b;$('bar').value=a}}}).catch(e=>$('error').textContent=String(e))
+if(!document.createElement('canvas').getContext('webgl2')){
+ $('bar').hidden=true
+ $('error').style.cssText='font: 4cqw/1.5 system-ui;margin-top:5cqw'
+ $('error').textContent='This jar needs WebGL 2. Open the link in Chrome or Safari with hardware acceleration enabled.'
+}else new Engine(config).startGame({onProgress:(a,b)=>{if(b){$('bar').max=b;$('bar').value=a}}}).catch(e=>$('error').textContent=String(e))
 </script></body></html>

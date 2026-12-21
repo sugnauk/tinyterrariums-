@@ -478,6 +478,7 @@ func _process(dt):
 					jar.layers[j]+=d[3]
 			d[0].queue_free()
 			falling.erase(d)
+			if falling.is_empty() and not pressed:save()
 			dirty=true
 	for f in fish:
 		var t=time*.66+f[1]*2.7
@@ -490,7 +491,7 @@ func _process(dt):
 	tick+=dt
 	if tick>.125:
 		tick-=.125
-		if time-last_eco>=1:
+		if not ambient and time-last_eco>=1:
 			last_eco=time
 			ecology()
 		if dirty:
