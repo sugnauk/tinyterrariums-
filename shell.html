@@ -138,6 +138,7 @@ function render(){
  const pic=all.includes(n)?thumb(n):icon(({Bed:'Soil',Boost:'sky',Camera:'watch',Browse:'shelf'})[n]||n)
  const next=active==='Start'&&((step===0&&n==='Bed')||(step===1&&n==='Daisy')||(step===2&&!used&&n==='Boost'))
  const b=button(label,()=>n==='Browse'?catalog():send(n),'tools',pic+'<span>'+label+'</span>',(tool===n?'active ':'')+(next?'next':''))
+ if(n==='Boost')b.id='boostButton'
  if(n==='Bed'&&step>0)b.disabled=true
  if(n==='Boost'&&(boost>0||(!completed&&(current!==0||used||step<2))))b.disabled=true
  }
@@ -155,8 +156,9 @@ if(active==='Care')hint=completed?'Grow light  ·  3 coins for 5× growth over 6
 $('hint').textContent=msg||hint
 $('progress').textContent=pr+(bt?'   ·   Boost '+bt+'s':'')
 $('progress').hidden=!pr
-const state=[i,m,st,u,bt,done,active].join()
+const state=[i,m,st,u,bt>0,done,active].join()
 if(previous!==state){render();previous=state}
+if(bt>0&&$('boostButton'))$('boostButton').querySelector('span').textContent=bt+'s'
 }
 $('camera').innerHTML=icon('watch')
 $('camera').onclick=()=>send('Camera')

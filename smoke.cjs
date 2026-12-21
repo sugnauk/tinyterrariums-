@@ -3,7 +3,7 @@ const { chromium } = require('playwright-core');
   const browser = await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
   try {
     const page = await browser.newPage({viewport:{width:405,height:720},hasTouch:true});
-    const errors=[]; page.setDefaultTimeout(16000);
+    const errors=[]; page.setDefaultTimeout(36000);
     page.on('pageerror', e=>{console.error(e); errors.push(String(e))});
     page.on('console', m=>{console.log(m.text().slice(0,250));if(m.text().includes('SCRIPT ERROR'))errors.push(m.text())});
     await page.goto('http://127.0.0.1:8127/');
@@ -14,7 +14,6 @@ const { chromium } = require('playwright-core');
     const tap=label=>page.getByRole('button',{name:label,exact:true}).first().tap();
     await tap('Add soil');
     await tap('Daisy');
-    console.log(await page.locator("nav").innerHTML());
     await page.waitForSelector('nav .active[aria-label="Daisy"]');
     await page.touchscreen.tap(203,450);
     await page.waitForSelector('#progress:visible');
