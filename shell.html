@@ -96,6 +96,25 @@ em{font:600 2.62cqw system-ui;background:#436462;color:#fff4cd;padding:.22cqw .8
 #healthPanel h2,#journal h2{font-size:6cqw}
 #journal{max-height:84dvh;overflow:auto}#journal .row{padding:0}
 #journalList{display:grid;gap:1.2cqw}
+#list{display:grid;grid-template-columns:repeat(2,1fr);gap:1.8cqw 2.4cqw;padding:1.5cqw 0 3cqw}
+#list button{background:linear-gradient(#1a353b,#182a2a);border:1px solid #b29a6644;border-radius:2cqw 2cqw 0 0;border-bottom:4px solid #af7950;display:grid;justify-items:center;align-content:start;gap:1cqw;padding:1.5cqw 1cqw 2cqw;text-align:center}
+#list button b{font-size:3.45cqw}
+#list button span{font-size:2.75cqw;color:#c4d9c7}
+#list button.current{border-color:#e4c48b}
+.preview{width:100%;height:23cqw;object-fit:contain;image-rendering:pixelated;display:grid;place-items:center;border-radius:1.2cqw}
+.emptyJar{width:14cqw;height:20cqw;border:1.5px solid #a2cbd7;border-radius:2cqw 2cqw 3cqw 3cqw;background:linear-gradient(100deg,#bfe8ef28,transparent 20%,transparent 80%,#d9faff33);position:relative;margin-top:2cqw}
+.emptyJar:before{content:"";position:absolute;inset:-1.6cqw -1cqw auto;height:2.6cqw;background:linear-gradient(#cf9f65,#91643e);border-radius:1cqw}
+.emptyJar:after{content:"";position:absolute;inset:auto 0 0;height:2.5cqw;background:#ac7652;border-radius:0 0 2cqw 2cqw}
+#exhibitPanel{max-height:85dvh;overflow:auto}
+#exhibitPanel input{font:inherit;width:100%;background:#0d2024;border:1px solid #d9b57a7a;border-radius:2cqw;padding:2.5cqw;color:#fff3d6;margin:1cqw 0 3cqw;user-select:text}
+#goalsList{display:grid;gap:1.5cqw}
+.goal{display:flex;gap:2cqw;align-items:center;color:#d9daba;font-size:3.35cqw}
+.goal.ok{color:#b8d995}
+#exhibitConfirm{width:100%;border-radius:2cqw;background:#e9c488;color:#332b22;font-weight:bold}
+#exhibitConfirm:disabled{opacity:.38}
+#grid button:disabled,#tools button:disabled{opacity:.35}
+#grid button:disabled span{color:#ffe1ad}
+
 .journal-entry{display:flex;gap:2cqw;align-items:center;background:#223c40;padding:2cqw;border-radius:2cqw}
 .journal-entry .thumb{width:10cqw}
 .journal-entry small{display:block;font-size:2.8cqw;color:#b2cbbc;letter-spacing:0;text-transform:none}
@@ -116,8 +135,8 @@ em{font:600 2.62cqw system-ui;background:#436462;color:#fff4cd;padding:.22cqw .8
 <div id="money"><i class="coin"></i><span id="gold">30</span></div><button class="round" id="shelf" aria-label="Jar shelf"></button></header>
 <div class="row"><button id="vitals" aria-label="Habitat health"></button><button class="round" id="camera" aria-label="Camera angle"></button><button class="round" id="sky" aria-label="Change weather"></button><button class="round" id="audio" aria-label="Toggle sound"></button><button class="round" id="watch" aria-label="Ambient mode"></button></div>
 <div id="package" hidden><i id="bag">✳</i><div id="packinfo"><b id="packname"></b><span id="quantity"></span></div><button id="opener">Open</button><div id="flow" hidden><button aria-label="Fine flow" onclick="send('Flow1')">I</button><button aria-label="Regular flow" onclick="send('Flow2')">II</button><button aria-label="Wide flow" onclick="send('Flow3')">III</button></div></div><div id="diagnosis" hidden><b id="diagnosisTitle"></b><small id="diagnosisDetail"></small><button id="diagnosisMore" aria-label="Inspect details">›</button></div><div id="stats" hidden></div><div id="progress" hidden></div><footer><div id="hint"></div><div id="tabs"></div><nav id="tools"></nav></footer></div>
-<dialog id="picker"><div class="row"><h2>Collection</h2><button aria-label="Close" onclick="$('picker').close()">✕</button></div><div id="categories"></div><div id="grid"></div></dialog><dialog id="panel"><div class="row"><h2>Your shelf</h2><button onclick="panel.close()">✕</button></div><p>Plants develop over minutes, hours or days. Inspect roots and habitat to discover what they need. Your first flower has a single Nature’s Touch growth ability.</p><div id="list"></div><div class="row"><button id="clear">Empty this jar</button><button id="journalOpen">Field journal ›</button></div><div class="row save-actions"><button id="exportsave">Export backup</button><button id="restoreSave">Restore backup</button><input id="backupfile" type="file" accept=".json,application/json" hidden></div><p id="telemetry"></p><small id="version">Wildlife update · __BUILD__</small></dialog>
-<dialog id="journal"><div class="row"><h2>Field journal</h2><button aria-label="Close journal" onclick="$('journal').close()">✕</button></div><p>Discover species by raising them in your terrariums.</p><div id="journalList"></div></dialog><dialog id="healthPanel"><div class="row"><h2 id="ecoTitle">Habitat</h2><button aria-label="Close health" onclick="$('healthPanel').close()">✕</button></div><p id="ecoSubtitle"></p><canvas id="rootSketch" width="160" height="40" hidden></canvas><div id="ecoBars"></div><p id="ecoIssue"></p><button onclick="$('healthPanel').close();active='Care';send('Inspect');render()">Inspect a plant or patch of soil →</button></dialog><div id="load">Tiny Terrariums<progress id="bar"></progress><span id="error"></span></div></main>
+<dialog id="picker"><div class="row"><h2>Collection</h2><button aria-label="Close" onclick="$('picker').close()">✕</button></div><div id="categories"></div><div id="grid"></div></dialog><dialog id="panel"><div class="row"><h2>Your shelf</h2><button onclick="panel.close()">✕</button></div><p>Exhibit healthy miniature worlds on your windowsill. Each earns coins while you work elsewhere or are away.</p><div id="list"></div><div class="row"><button id="nameJar">Name jar</button><button id="exhibitJar">Exhibit ›</button></div><div class="row"><button id="clear">Empty this jar</button><button id="journalOpen">Field journal ›</button></div><div class="row save-actions"><button id="exportsave">Export backup</button><button id="restoreSave">Restore backup</button><input id="backupfile" type="file" accept=".json,application/json" hidden></div><p id="telemetry"></p><small id="version">Windowsill update · __BUILD__</small></dialog>
+<dialog id="exhibitPanel"><div class="row"><h2>Windowsill</h2><button aria-label="Close exhibit" onclick="$('exhibitPanel').close()">✕</button></div><label for="jarName">Terrarium name</label><input id="jarName" maxlength="28" placeholder="Name your terrarium"><div id="goalsList"></div><p id="exhibitInfo"></p><button id="renameConfirm">Save name</button><button id="exhibitConfirm">Place on windowsill</button></dialog><dialog id="journal"><div class="row"><h2>Field journal</h2><button aria-label="Close journal" onclick="$('journal').close()">✕</button></div><p>Discover species by raising them in your terrariums.</p><div id="journalList"></div></dialog><dialog id="healthPanel"><div class="row"><h2 id="ecoTitle">Habitat</h2><button aria-label="Close health" onclick="$('healthPanel').close()">✕</button></div><p id="ecoSubtitle"></p><canvas id="rootSketch" width="160" height="40" hidden></canvas><div id="ecoBars"></div><p id="ecoIssue"></p><button onclick="$('healthPanel').close();active='Care';send('Inspect');render()">Inspect a plant or patch of soil →</button></dialog><div id="load">Tiny Terrariums<progress id="bar"></progress><span id="error"></span></div></main>
 <script src="$GODOT_URL"></script><script>
 const $=id=>document.getElementById(id),paths={
 View:'M3 12Q12 0 21 12Q12 24 3 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
@@ -139,13 +158,19 @@ mute:'M3 9H7L12 5V19L7 15H3ZM16 10L21 15M16 15L21 10',
 sky:'M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5',
 watch:'M8 3H3V8M16 3H21V8M8 21H3V16M16 21H21V16M9 8L16 12L9 16Z'}
 const icon=n=>'<svg viewBox="0 0 24 24"><path d="'+paths[n]+'"/></svg>'
-const names=['First Bloom','Petal Spring','Sunlit Cove','Frost Cottage','Maple Hollow · Original','Spring · Original','Summer · Original','Winter · Original']
+const names=['First Bloom','Still Water','Flowing Water','A Little Home','Winter Garden']
 const tabs={Trees:['Maple','Cherry','Oak','Pine','Ginkgo','Jacaranda'],Plants:['Daisy','Tulip','Lavender','Sunflower','Fern','Moss','Toadstool','Cactus','Lily','Aloe','Cosmos','Reeds','Grass'],Animals:['Koi','Goldfish','Tetra','Guppy','Rabbit','Fox','Frog','Bee','Butterfly','Snail','Turtle','Ladybird'],Stones:['Pebbles','Basalt','Jade','Sandstone','Amethyst','Aquamarine','Quartz','Cairn'],Homes:['Cabin','Cottage','Lodge','Tower','Tea house','Porch hut','Mushroom','Windmill']}
 const all=Object.values(tabs).flat().filter(n=>n!=='Grass')
 let active='Start',tool='View',shelfData=[],current=0,coins=0,ctx,step=0,used=false,boost=0,completed=false,category='Plants',previous='',progress='',choice='Daisy'
 const labels={Boost:'Nature’s Touch',Camera:'Angle',Undo:'Undo'}
-const groups={Start:['View','Gravel','Soil','Daisy','Mist','Boost'],Terrain:['View','Sand','Gravel','Soil','Water','Clay','Compost','Coarse sand','Charcoal'],Tools:['View','Spoon','Dig','Rake','Tamper','Drain','Spring','Undo','Redo'],Care:['View','Inspect','Mist','Feed','Prune','Light','Boost','Camera','Reset camera']}
-const fallback={Inspect:'View',Feed:'Seed',Prune:'Dig',Light:'sky',Grass:'Seed',Clay:'Soil',Compost:'Soil','Coarse sand':'Sand',Charcoal:'Rock',Spoon:'Dig',Rake:'Dig',Tamper:'Gravel',Drain:'Water',Spring:'Water',Redo:'Undo','Reset camera':'watch'}
+const groups={Start:['View','Gravel','Soil','Pebbles','Daisy','Moss','Grass','Mist','Boost','Exhibit'],Terrain:['View','Sand','Gravel','Soil','Water','Clay','Compost','Coarse sand','Charcoal'],Tools:['View','Spoon','Dig','Rake','Tamper','Drain','Spring','Undo','Redo'],Care:['View','Inspect','Mist','Feed','Prune','Light','Boost','Camera','Reset camera']}
+const fallback={Exhibit:'shelf',Inspect:'View',Feed:'Seed',Prune:'Dig',Light:'sky',Grass:'Seed',Clay:'Soil',Compost:'Soil','Coarse sand':'Sand',Charcoal:'Rock',Spoon:'Dig',Rake:'Dig',Tamper:'Gravel',Drain:'Water',Spring:'Water',Redo:'Undo','Reset camera':'watch'}
+const starter=['Gravel','Soil','Pebbles','Moss','Grass','Fern','Daisy','Spoon','Dig','Mist','Inspect','Prune','Light','Boost','Rake','Tamper']
+const pond=['Water','Clay','Compost','Sand','Coarse sand','Charcoal','Drain','Lily','Reeds','Snail','Butterfly','Bee','Ladybird','Tulip','Lavender','Cosmos','Cactus','Aloe','Sunflower','Toadstool','Basalt','Jade','Sandstone','Quartz','Feed']
+const stream=['Spring','Koi','Goldfish','Tetra','Guppy','Frog','Turtle','Maple','Cherry','Oak','Pine','Ginkgo','Jacaranda','Amethyst','Aquamarine','Cairn','Rabbit','Fox']
+let tier=0,legacy=false,goals={},jarName='First Bloom',exhibited=false,costs=[0,5,15,25,40],hourly=0,tutorialActive=true
+const required=n=>starter.includes(n)?0:pond.includes(n)?1:stream.includes(n)?2:tabs.Homes.includes(n)?3:0
+const available=n=>legacy||required(n)<=tier
 let discoveries={};let metrics='',selectedMaterial=0,opened=false,flow=2,bagSupply=[],env={},inspect={},species={},seedPacket=false
 function send(s){if(window.garden)window.garden(s)}
 function thumb(n){
@@ -197,9 +222,10 @@ $('diagnosisMore').onclick=()=>showHealth(true)
 function catalog(){
  $('categories').replaceChildren();$('grid').replaceChildren()
  for(const cat in tabs)button(cat,()=>{category=cat;catalog()},'categories',null,category===cat?'on':'')
- for(const n of tabs[category])button(n,()=>{
- choice=n;active='Place';$('picker').close();send(n);render()
- },'grid',thumb(n)+'<b>'+n+'</b><span>'+habitat(n)+'</span>',n===choice?'chosen':'')
+ for(const n of tabs[category]){
+ const b=button(n,()=>{choice=n;active='Place';$('picker').close();send(n);render()},'grid',thumb(n)+'<b>'+n+'</b><span>'+(available(n)?habitat(n):'Unlock jar '+(required(n)+1))+'</span>',n===choice?'chosen':'')
+ b.disabled=!available(n)
+ }
  if(!$('picker').open)$('picker').showModal()
 }
 function render(){
@@ -207,30 +233,32 @@ function render(){
  $('tools').dataset.group=active
  $('tabs').replaceChildren();$('tools').replaceChildren()
  for(const n of ['Start','Terrain','Tools','Collection','Care']){
- if(n==='Start'&&(current!==0||completed))continue
+ if(n==='Start'&&!tutorialActive)continue
  button(n,()=>{if(n==='Collection')catalog();else{active=n;send('View');render()}},'tabs',n,active===n||(active==='Place'&&n==='Collection')?'on':'')
  }
  button('Undo',()=>send('Undo'),'tabs','↶')
  let options=active==='Place'?['View',choice,'Browse','Dig','Camera']:groups[active]
  if(!options)options=groups.Terrain
+ options=options.filter(n=>available(n))
  for(const n of options){
  const label=n==='Boost'?(boost?boost+'s':used||completed||current!==0?'Grow light':'Nature'):labels[n]||n
  const pic=tabs.Plants.includes(n)||all.includes(n)?thumb(n):icon(({Bed:'Soil',Boost:'sky',Camera:'watch',Browse:'shelf'})[n]||fallback[n]||n)
- const next=active==='Start'&&((step===0&&n==='Gravel')||(step===1&&n==='Soil')||(step===2&&n==='Daisy')||(step===3&&!used&&n==='Boost'))
- const b=button(label,()=>n==='Browse'?catalog():send(n),'tools',pic+'<span>'+label+'</span>',(tool===n?'active ':'')+(next?'next':''))
+ const target=({'Add gravel drainage':'Gravel','Pour soil':'Soil','Place a stone':'Pebbles','Sow a seed':'Daisy','Mist the jar':'Mist','Grow a mature plant':'Boost'})[goals.next]||(!goals.next?'Exhibit':'Inspect')
+ const next=active==='Start'&&n===target
+ const b=button(label,()=>n==='Browse'?catalog():n==='Exhibit'?showExhibit():send(n),'tools',pic+'<span>'+label+'</span>',(tool===n?'active ':'')+(next?'next':''))
  if(n==='Boost')b.id='boostButton'
  if(n==='Boost'&&(boost>0||(!completed&&(current!==0||used||step<3))))b.disabled=true
  }
  $('tools').scrollLeft=keepScroll
 }
 window.hud=s=>{
-let [i,g,h,w,m,msg,a,data,sky,pr,tutorial,st,u,bt,done,view,sup,mat,isOpen,rate,units,act,physics,mesh,fps,springs,newEnv,inspection,isSeed,seedOpened,newSpecies,newDiscoveries]=JSON.parse(s)
-if(current!==i||active==='Start'&&!tutorial)active=tutorial?'Start':'Terrain'
+let [i,g,h,w,m,msg,a,data,sky,pr,tutorial,st,u,bt,done,view,sup,mat,isOpen,rate,units,act,physics,mesh,fps,springs,newEnv,inspection,isSeed,seedOpened,newSpecies,newDiscoveries,newTier,newLegacy,newGoals,newName,newExhibited,newCosts,newHourly]=JSON.parse(s)
+tutorialActive=tutorial;if(current!==i||active==='Start'&&!tutorial)active=tutorial?'Start':'Terrain'
 current=i;coins=g;shelfData=data;step=st;used=u;boost=bt;completed=done;tool=m;progress=pr
-$('load').hidden=true;$('ui').hidden=a;$('title').textContent=names[i];$('gold').textContent=g
+$('load').hidden=true;$('ui').hidden=a;$('title').textContent=newName||names[i]||'Terrarium';$('gold').textContent=g
 $('vitals').textContent='♥ '+h+'%   ·   Moisture '+w+'%'
 $('sky').innerHTML=icon(['sky','Water','Mist'][sky])
-discoveries=newDiscoveries||{};env=newEnv||{};inspect=inspection||{};species=newSpecies||{};seedPacket=isSeed
+tier=newTier||0;legacy=!!newLegacy;goals=newGoals||{};jarName=newName||names[i];exhibited=!!newExhibited;costs=newCosts||costs;hourly=newHourly||0;discoveries=newDiscoveries||{};env=newEnv||{};inspect=inspection||{};species=newSpecies||{};seedPacket=isSeed
 $('vitals').dataset.wet=w
 $('diagnosis').hidden=!inspect.name||m!=='Inspect'
 $('diagnosisTitle').textContent=inspect.name?(inspect.name+(inspect.stage?' · '+inspect.stage:'')):''
@@ -246,7 +274,8 @@ Array.from($('flow').children).forEach((b,i)=>b.classList.toggle('on',rate===i+1
 metrics=fps+' FPS · '+units.toLocaleString()+' occupied cells · '+act.toLocaleString()+' awake<br>Physics '+(physics/1000).toFixed(2)+' ms · Mesh '+(mesh/1000).toFixed(2)+' ms · '+springs+' springs'
 $('telemetry').innerHTML=metrics
 let hint=m==='View'?'Drag to orbit  ·  Tap the camera to change angle':groups.Terrain.includes(m)?'Hold on the ground to '+(m==='Dig'?'dig':'pour '+m.toLowerCase()):'Tap to place '+m+'  ·  '+habitat(m)
-if(active==='Start')hint=step===0?'Pour a little gravel for drainage':step===1?'Pour soil over the gravel':step===2?'Plant a daisy in the soil':(used?'Watch your first seed grow':'Try Nature’s Touch or let your seed grow')
+if(active==='Start')hint=goals.next?goals.next+(goals.next==='Grow a mature plant'&&!used?' · Try Nature’s Touch':''):'Ready for the windowsill · Tap Exhibit'
+if(active!=='Start'&&!exhibited&&tool==='View'&&current>0)hint=goals.next||'Ready to exhibit from your shelf'
 if(isSeed)hint=seedOpened?'Tap suitable ground to sow':'Open the seed packet to sow';
 if(mat)hint=isOpen?'Hold over the jar to pour · Drag to spread':'Open the package, then hold over the jar'
 if(active==='Terrain'&&m==='View')hint='Swipe the material tray for clay, compost and more'
@@ -256,7 +285,7 @@ if(active==='Care')hint=({Inspect:'Tap soil or a living miniature to diagnose',P
 $('hint').textContent=msg||hint
 $('progress').textContent=pr+(bt?'   ·   Boost '+bt+'s':'')
 $('progress').hidden=!pr
-const state=[i,m,st,u,bt>0,done,active].join()
+const state=[i,m,st,u,bt>0,done,active,tier,legacy,goals.next,exhibited].join()
 if(previous!==state){render();previous=state}
 if(bt>0&&$('boostButton'))$('boostButton').querySelector('span').textContent=bt+'s'
 }
@@ -267,14 +296,35 @@ render()
 for(let id of ['shelf','sky','audio','watch'])$(id).innerHTML=icon(id==='audio'?'mute':id)
 $('watch').onclick=()=>send('Watch')
 $('sky').onclick=()=>send('Sky')
+window.cachePreview=(i,b64)=>{try{localStorage.setItem('terrarium-preview-'+i,b64)}catch(e){}}
+function showExhibit(){
+ $('panel').close();$('jarName').value=jarName||'First Bloom';$('goalsList').replaceChildren()
+ for(const [name,pass] of goals.checks||[]){
+  const r=document.createElement('div');r.className='goal'+(pass?' ok':'');r.textContent=(pass?'✓ ':'○ ')+name;$('goalsList').append(r)
+ }
+ $('exhibitInfo').textContent=exhibited?'On display · '+hourly.toFixed(1)+' coins per hour':goals.ready?'Ready to exhibit. Earn the next jar and ongoing exhibition income.':'Complete these objectives to exhibit.'
+ $('exhibitConfirm').disabled=exhibited||(!goals.ready&&!legacy)
+ $('exhibitPanel').showModal()
+}
+$('nameJar').onclick=showExhibit;$('exhibitJar').onclick=showExhibit
+$('renameConfirm').onclick=()=>{if(window.garden)window.garden('Name',$('jarName').value);$('exhibitPanel').close()}
+$('exhibitConfirm').onclick=()=>{if(window.garden)window.garden('Name',$('jarName').value);send('Exhibit');$('exhibitPanel').close()}
 $('shelf').onclick=()=>{
-$('list').innerHTML=''
-shelfData.forEach(([open,n,h],i)=>{
-const b=document.createElement('button')
-b.innerHTML='<b>'+names[i]+'</b><span>'+(i===current?'Current':open?(n?h+'% health':'Empty'):'Unlock · 20 coins')+'</span>'
-b.onclick=()=>{if(open||coins>=20){send('jar'+i);$('panel').close()}else b.lastChild.textContent='Need '+(20-coins)+' more'}
-$('list').append(b)})
-$('clear').textContent='Empty this jar';$('panel').showModal()}
+ $('list').replaceChildren()
+ shelfData.forEach(([open,n,h,name,display,rate,stage],i)=>{
+ const b=document.createElement('button');b.className=i===current?'current':''
+ const preview=document.createElement('div');preview.className='preview'
+ let cached;try{cached=localStorage.getItem('terrarium-preview-'+i)}catch(e){}
+ if(cached&&display){const image=document.createElement('img');image.className='preview';image.src='data:image/png;base64,'+cached;b.append(image)}
+ else{const empty=document.createElement('div');empty.className='emptyJar';preview.append(empty);b.append(preview)}
+ const title=document.createElement('b');title.textContent=name||names[i]||'Terrarium '+(i+1)
+ const desc=document.createElement('span'),price=costs[Math.min(i,4)]||0,allowed=legacy||i>0&&shelfData[i-1][4]
+ desc.textContent=i===current?'At workbench':open?(display?rate.toFixed(1)+' coins / h':n?h+'% health':'Empty'):allowed?'Buy · '+price+' coins':'Complete previous jar'
+ b.append(title,desc)
+ b.onclick=()=>{if(open||allowed&&coins>=price){send('jar'+i);$('panel').close()}else desc.textContent=allowed?'Need '+(price-coins)+' coins':'Exhibit previous jar'}
+ $('list').append(b)})
+ $('clear').textContent='Empty this jar';$('panel').showModal()
+}
 $('journalOpen').onclick=()=>{
  $('panel').close();$('journalList').replaceChildren()
  const entries=Object.entries(discoveries)
@@ -347,7 +397,7 @@ $('backupfile').onchange=async e=>{
  try{
   if(file.size>3500000)throw Error('Backup is too large')
   const value=await file.text(),d=JSON.parse(value)
-  if(d.version!==3||!Number.isFinite(d.gold)||d.gold<0||!Number.isFinite(d.boost)||!Number.isFinite(d.rate)||!Array.isArray(d.jars)||!d.jars.length||!Number.isInteger(d.slot)||d.slot<0||d.slot>=d.jars.length||!Array.isArray(d.supply)||d.supply.length!==10||!d.supply.every(v=>Number.isFinite(v)&&v>=0)||!d.jars.every(j=>Array.isArray(j.layers)&&j.layers.length===2401&&[j.health,j.age,j.wet,j.coins,j.stamp].every(Number.isFinite)&&Array.isArray(j.springs)&&j.springs.every(v=>Number.isInteger(v)&&v>=0&&v<2401)&&Array.isArray(j.rocks)&&j.rocks.every(r=>Array.isArray(r)&&r.every(v=>Number.isInteger(v)&&v>=0&&v<153664))&&j.layers.every(s=>typeof s==='string'&&s.length<=64&&/^[.srdwcmoap1-8]*$/.test(s))&&Array.isArray(j.items)&&j.items.every(a=>Array.isArray(a)&&all.includes(a[0])&&Number.isInteger(a[1])&&a[1]>=0&&a[1]<2401&&Number.isFinite(a[2]))))throw Error('Unknown or invalid backup')
+  if(d.version!==3||!Number.isFinite(d.gold)||d.gold<0||!Number.isFinite(d.boost)||!Number.isFinite(d.rate)||!Array.isArray(d.jars)||!d.jars.length||!Number.isInteger(d.slot)||d.slot<0||d.slot>=d.jars.length||!Array.isArray(d.supply)||d.supply.length!==10||!d.supply.every(v=>Number.isFinite(v)&&v>=0)||!d.jars.every(j=>Array.isArray(j.layers)&&j.layers.length===2401&&[j.health,j.age,j.wet,j.coins,j.stamp].every(Number.isFinite)&&Array.isArray(j.springs)&&j.springs.every(v=>Number.isInteger(v)&&v>=0&&v<2401)&&Array.isArray(j.rocks)&&j.rocks.every(r=>Array.isArray(r)&&r.every(v=>Number.isInteger(v)&&v>=0&&v<153664))&&j.layers.every(s=>typeof s==='string'&&s.length<=64&&/^[.srdwcmoap1-8]*$/.test(s))&&Array.isArray(j.items)&&j.items.every(a=>Array.isArray(a)&&(all.includes(a[0])||a[0]==='Grass')&&Number.isInteger(a[1])&&a[1]>=0&&a[1]<2401&&Number.isFinite(a[2]))))throw Error('Unknown or invalid backup')
   if(!confirm('Restore this backup and replace your active save? Export your current save first if needed.'))return
   send('Save')
   if(!window.writeSave(value))throw Error('Browser storage is full')

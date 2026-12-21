@@ -5,3 +5,5 @@
 5–6: living garden first pass: germination, species timings, connected roots, health, recovery, local diagnostics, climate and offline ecology. 7: connected wildlife first pass. 8: complete first-jar progression next.
 9–12: physical workshop, economy, architecture support, incubators, content expansion.
 13–17: genetics, fantasy, audio/sharing, optimization, commercial readiness.
+
+8: first complete exhibition loop implemented with five progressively gated jars. 9: richer workshop commerce and expansion next.

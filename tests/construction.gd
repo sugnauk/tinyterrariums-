@@ -72,6 +72,7 @@ func run():
 	root.add_child(game)
 	await process_frame
 	check(game.sim.units()==0,"fresh empty jar")
+	game.legacy_access=true
 	game.sim.time_budget_us=50000
 	game.command(["Gravel"])
 	game.command(["Open"])

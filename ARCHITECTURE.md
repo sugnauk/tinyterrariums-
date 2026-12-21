@@ -4,3 +4,5 @@ Godot 4.8 GL Compatibility, single-threaded WebAssembly export, low-resolution 3
 - `ecology.gd` owns the pure species/soil/ecological simulation; `jar.gd` presents individual organism health, growth meshes and inspect/seed interactions. Legacy item triples migrate lazily to a fourth metadata dictionary. Save format stays additive v3.
 
 - `wildlife.gd` provides bounded voxel-connected aquatic routes, supported land routes and breeding rules. Actor models live separately from static terrain/vegetation; stable IDs preserve movement through visual rebuilds.
+
+- `workshop.gd` defines unlock tiers, concrete exhibition goals, the health/diversity income formula and fractional credit. Additive save fields maintain progression and naming without discarding legacy saves.

@@ -17,3 +17,8 @@ Empty first jar, slower growth, 46 selectable models and revamped glass/wooden l
 - Fish follow routes through physical water cells, with varied patterns, tail movement, actual feeding and breeding.
 - Land animals step over adjacent terrain; insects visit flowers with animated wings.
 - Transparent water surfaces and a persistent field journal.
+
+## Windowsill update
+- New saves begin with one basic empty jar. Complete construction and cultivation objectives, name it and place it on the windowsill.
+- Unlock the pond, stream, home and winter stages by exhibiting the previous jar and purchasing the next container.
+- Exhibition earnings depend on actual maturity, health and diversity; inactive jars progress with bounded offline updates.

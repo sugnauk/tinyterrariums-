@@ -11,3 +11,5 @@
 - Rain and mist influence moisture but are not added as physical water cells. Fish habitat and oxygen quality need further per-reservoir refinement.
 
 - Wildlife uses local bounded path searches, not full-body fluid dynamics. Large fish can clip narrow gaps, flocking and lily hiding are still planned, and drained habitat strands fish rather than teleporting them. Land creatures do not yet climb trees or buildings. Food particles and active routes are transient; creature anchor/health/age are saved. Breeding currently requires online simulation and mature suitable pairs; full genetics comes later.
+
+- Windowsill is a browser UI shelf using cached real rendered jar previews, not yet a walkable 3D workshop. Legacy advanced saves preserve catalogue access. Later jar requirements and prices are provisional until player feedback.

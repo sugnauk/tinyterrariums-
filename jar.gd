@@ -46,6 +46,9 @@ var weather=0
 var dirty=false
 
 var drops=Node3D.new()
+const Workshop=preload("res://workshop.gd")
+var tier=0
+var legacy_access=false
 const Eco=preload("res://ecology.gd")
 var inspect_data={}
 var seed_open={}
@@ -158,11 +161,19 @@ func _ready():
 		flow=int(data.get("flow",2))
 		actor_uid=int(data.get("actor_uid",0))
 		discoveries=data.get("discoveries",{})
+		tier=int(data.get("tier",0))
+		legacy_access=bool(data.get("legacy_access",false))
+		if not data.has("tier"):
+			# Grandfather previously built terrariums without unlocking a fresh save.
+			legacy_access=bool(data.get("completed",false)) or int(data.slot)>0 or jars.any(func(j):return j.items.any(func(a):return Workshop.required(a[0])>0))
+			if not legacy_access:
+				for k in jars.size():jars[k].unlocked=k==0
+
 		for j in jars:
 			if not j.has("springs"):j["springs"]=[]
 			if not j.has("rocks"):j["rocks"]=[]
 	if jars.is_empty():
-		for s in 4:jars.append(fresh(s))
+		for s in 5:jars.append(fresh(s))
 		if FileAccess.file_exists("user://jars1.json"):
 			var old=JSON.parse_string(FileAccess.get_file_as_string("user://jars1.json"))
 			if old is Dictionary:
@@ -175,6 +186,11 @@ func _ready():
 					for a in j.items:
 						a[0]={"Seed":"Maple","Tree":"Maple","Rock":"Pebbles"}.get(a[0],a[0])
 					jars.append(j)
+	while jars.size()<5:jars.append(fresh(jars.size()))
+	for k in jars.size():
+		Workshop.ensure(jars[k],k)
+		Eco.ensure(jars[k])
+		tier=maxi(tier,int(jars[k].stage)) if jars[k].unlocked and not legacy_access else tier
 	open_jar(slot)
 	if web:
 		callback=JavaScriptBridge.create_callback(command)
@@ -211,7 +227,7 @@ func duration(n):
 func valid_root(n,stack):
 	return Eco.root_ok(n,stack)
 func evaluate_ecology(seconds:float,rate:float=1.,offline:bool=false):
-	var result=Eco.step(jar,seconds,slot,weather,rate,offline)
+	var result=Eco.step(jar,seconds,int(jar.season),weather,rate,offline)
 	if result.changed:dirty=true
 	if result.matured and slot==0 and not completed:
 		completed=true
@@ -222,7 +238,7 @@ func fresh(s):
 	var layers=[]
 	layers.resize(N*N)
 	layers.fill("")
-	return {"layers":layers,"items":[],"health":100.,"age":0.,"wet":60.,"unlocked":s<2,"coins":0.,"stamp":Time.get_unix_time_from_system(),"springs":[],"rocks":[]}
+	return {"layers":layers,"items":[],"health":100.,"age":0.,"wet":60.,"unlocked":s==0,"coins":0.,"stamp":Time.get_unix_time_from_system(),"springs":[],"rocks":[]}
 func open_jar(s):
 	if jar:
 		flush_sim()
@@ -230,6 +246,7 @@ func open_jar(s):
 	slot=s
 	clear_wildlife()
 	jar=jars[s]
+	Workshop.ensure(jar,s)
 	if not jar.has("springs"):jar.springs=[]
 	load_sim()
 	Eco.ensure(jar)
@@ -244,22 +261,35 @@ func open_jar(s):
 	pitch=.292
 	zoom=1.
 	camera()
-	var remaining=clampf(Time.get_unix_time_from_system()-jar.stamp,0,259200)
-	# Bounded coarse steps for offline growth; critical health is protected.
-	if not jar.items.is_empty():
-		while remaining>0.:
-			var dt=minf(remaining,1800.)
-			evaluate_ecology(dt,1.,true)
-			remaining-=dt
+	settle_offline(true)
+	if slot==0 and not completed and Workshop.maturity(jar)>0:
+		completed=true
+		gold+=5
 	jar.stamp=Time.get_unix_time_from_system()
 	rebuild(true)
 	until=0
+func settle_offline(include_active=false):
+	var now=Time.get_unix_time_from_system()
+	for j in jars:
+		if not j.unlocked:continue
+		var elapsed=clampf(now-float(j.stamp),0,259200)
+		if j==jar and (not include_active or elapsed<.25):continue
+		if j!=jar and elapsed<2.:continue
+		if not j.items.is_empty():
+			while elapsed>0.:
+				var dt=minf(elapsed,1800.)
+				Eco.step(j,dt,int(j.season),int(j.get("weather",0)),1.,true)
+				gold+=Workshop.accrue(j,dt)
+				elapsed-=dt
+		j.stamp=now
+func permitted(n:String)->bool:
+	return legacy_access or Workshop.required(n)<=tier
 func save():
 	if jar==null:return
 	flush_sim()
 	jar.stamp=Time.get_unix_time_from_system()
 	jar.weather=weather
-	var data={"version":3,"gold":gold,"slot":slot,"jars":jars,"used":used,"completed":completed,"boost":boost,"boost_slot":boost_slot,"rate":boost_rate,"migrants":migrants,"supply":supply,"opened":opened,"flow":flow,"actor_uid":actor_uid,"discoveries":discoveries}
+	var data={"version":3,"gold":gold,"slot":slot,"jars":jars,"used":used,"completed":completed,"boost":boost,"boost_slot":boost_slot,"rate":boost_rate,"migrants":migrants,"supply":supply,"opened":opened,"flow":flow,"actor_uid":actor_uid,"discoveries":discoveries,"tier":tier,"legacy_access":legacy_access}
 	var payload=JSON.stringify(data)
 	if web and JavaScriptBridge.get_interface("window").writeSave(payload):return
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
@@ -269,6 +299,15 @@ func save():
 	if FileAccess.file_exists(SAVE):
 		DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE),ProjectSettings.globalize_path(SAVE+".bak"))
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE+".tmp"),ProjectSettings.globalize_path(SAVE))
+func capture_preview():
+	if not web:return
+	var target_slot=slot
+	await RenderingServer.frame_post_draw
+	if target_slot!=slot:return
+	var img=get_viewport().get_texture().get_image()
+	if img==null or img.is_empty():return
+	img.resize(144,256,Image.INTERPOLATE_NEAREST)
+	JavaScriptBridge.get_interface("window").cachePreview(target_slot,Marshalls.raw_to_base64(img.save_png_to_buffer()))
 func view():
 	if mode!="View":
 		pitch=.66 if selected_view!=2 else 1.19
@@ -346,7 +385,7 @@ func tree(p,s,kind):
 			if pine:d.y+=.24-.36*r
 			var f=rng.randf_range(.084,.225)*s
 			var tone=clampi(floori(1.6+d.y*5-d.x+randf2()*1.55),0,4)
-			shape(p+(center+d)*s,Vector3(f,(.045+.075*rng.randf())*s,f*.86),"e5f4ff" if slot==3 and tone>=3 else pal[tone],0,Vector3(.16*randf2(),.78,.18*randf2()))
+			shape(p+(center+d)*s,Vector3(f,(.045+.075*rng.randf())*s,f*.86),"e5f4ff" if int(jar.season)==3 and tone>=3 else pal[tone],0,Vector3(.16*randf2(),.78,.18*randf2()))
 func herb(p,s,kind,flowering=true):
 	var ix=PLANTS.find(kind)
 	if kind=="Grass":
@@ -628,10 +667,11 @@ func sync_ui():
 				progress=a[0]+" · "+Eco.stage(a)+" · "+str(floori(a[2]*100))+"%"
 				break
 	if plant and progress.is_empty():progress="Inspect plants for health"
-	var tutorial=slot==0 and not completed
+	var tutorial=slot==0 and not jar.exhibited and not legacy_access
 	var step=0 if sim.count[2]<50 else 1 if sim.count[3]+sim.count[6]<80 else 2
 	if plant:step=3
-	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health)]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES,discoveries]
+	var goals=Workshop.goals(jar,slot)
+	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health),j.name,j.exhibited,Workshop.hourly(j),int(j.stage)]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES,discoveries,tier,legacy_access,goals,jar.name,jar.exhibited,Workshop.COSTS,Workshop.hourly(jar)]
 	JavaScriptBridge.get_interface("window").hud(JSON.stringify(info))
 func command(args):
 	var cmd=str(args[0])
@@ -642,13 +682,36 @@ func command(args):
 		var s=int(cmd.substr(3))
 		if s<0 or s>=jars.size():return
 		if not jars[s].unlocked:
-			if gold<20:
-				notify("Grow a healthy habitat to earn more coins")
+			var price=Workshop.COSTS[mini(s,4)]
+			if not legacy_access and (s==0 or not jars[s-1].exhibited):
+				notify("Complete the previous terrarium first")
 				sync_ui()
 				return
-			gold-=20
+			if gold<price:
+				notify("Need "+str(price)+" coins for the next jar")
+				sync_ui()
+				return
+			gold-=price
 			jars[s].unlocked=true
+			tier=maxi(tier,int(jars[s].stage))
 		open_jar(s)
+	elif cmd=="Name":
+		var label=str(args[1]).strip_edges().left(28) if args.size()>1 else ""
+		if not label.is_empty():jar.name=label
+	elif cmd=="Exhibit":
+		var goals=Workshop.goals(jar,slot)
+		if jar.exhibited:notify("Already on your windowsill")
+		elif goals.ready or (legacy_access and Workshop.maturity(jar)>0 and jar.health>=80.):
+			jar.exhibited=true
+			if not jar.get("exhibit_reward",false):
+				gold+=5+int(jar.stage)*10
+				jar.exhibit_reward=true
+				notify("Placed on windowsill · +"+str(5+int(jar.stage)*10)+" coins")
+			else:notify("Placed on windowsill")
+			mode="View"
+			view()
+			if web:call_deferred("capture_preview")
+		else:notify("To exhibit: "+goals.next)
 	elif cmd=="Watch":
 		ambient=!ambient
 		mode="View"
@@ -720,7 +783,15 @@ func command(args):
 		clear_drops()
 		for m in range(1,mini(supply.size(),sim.count.size())):supply[m]+=sim.count[m]
 		clear_wildlife()
-		jar=fresh(1)
+		var old_name=jar.name
+		var rewarded=jar.get("exhibit_reward",false)
+		var old_season=jar.season
+		jar=fresh(slot)
+		Workshop.ensure(jar,slot)
+		jar.unlocked=true
+		jar.name=old_name
+		jar.season=old_season
+		jar.exhibit_reward=rewarded
 		Eco.ensure(jar)
 		inspect_data={}
 		jars[slot]=jar
@@ -733,11 +804,14 @@ func command(args):
 		notify("Light set to "+str(int(jar.env.light))+"%")
 	elif cmd=="Mist":
 		jar.wet=min(100.,jar.wet+12)
+		jar.misted=true
 		notify("Misted the soil")
-	elif cmd=="Sky":weather=(weather+1)%3
+	elif cmd=="Sky":
+		if tier<4 and not legacy_access:notify("Seasonal weather unlocks with the winter garden")
+		else:weather=(weather+1)%3
 	elif cmd=="View" or cmd in MATERIAL_TO_ID or cmd in TOOLS or cmd in ROCKS or cmd in HOMES or cmd in ANIMALS or flora(cmd) or cmd in ["Inspect","Prune","Feed"]:
-		mode=cmd
-		view()
+		if permitted(cmd):mode=cmd;view()
+		else:notify("Unlock another terrarium to use "+cmd)
 	save()
 	sync_ui()
 func snapshot():
@@ -745,7 +819,15 @@ func snapshot():
 	return [jar.duplicate(true),supply.duplicate()]
 func restore(state):
 	clear_wildlife()
+	var rewarded=jar.get("exhibit_reward",false)
+	var named=jar.name
+	var exhibited=jar.exhibited
+	var credit=jar.credit
 	jar=state[0]
+	jar.exhibit_reward=rewarded
+	jar.name=named
+	jar.exhibited=exhibited
+	jar.credit=credit
 	Eco.ensure(jar)
 	inspect_data={}
 	supply=state[1]
@@ -798,6 +880,9 @@ func _input(event):
 		if event.keycode in keys:command([["View","Sand","Soil","Water","Pebbles","Daisy","Maple","Cabin","Koi","Dig","Watch","Mist","Undo"][keys.find(event.keycode)]])
 func apply_tool():
 	last=time
+	if not permitted(mode):
+		notify("Unlock another terrarium first")
+		return
 	var i=target_at(point)
 	if i<0:
 		notify("Aim at the ground inside the jar")
@@ -910,8 +995,17 @@ func apply_tool():
 		notify("Open the seed packet first")
 		return
 	if flora(mode) and not valid_root(mode,stack):
-		notify("Choose water for lilies" if mode=="Lily" else "Plant in sand" if mode in ["Aloe","Cactus"] else "Plant in at least two layers of soil")
-		return
+		var best=-1
+		var best_dist=99.
+		for p in Eco.nearby(i,4):
+			if not neighbours.has(p) or not valid_root(mode,jar.layers[p]) or jar.items.any(func(a):return int(a[1])==p):continue
+			var d=pos(i).distance_to(pos(p))
+			if d<best_dist:best=p;best_dist=d
+		if best<0:
+			notify("Choose water for lilies" if mode=="Lily" else "Plant in sand" if mode in ["Aloe","Cactus"] else "Plant in at least two layers of soil")
+			return
+		i=best
+		stack=jar.layers[i]
 	if (mode in HOMES or (mode in ANIMALS and mode not in AQUATIC)) and (stack.is_empty() or stack.ends_with("w")):
 		notify("Choose dry land")
 		return
@@ -956,11 +1050,8 @@ func ecology():
 			if flora(a[0]) and a[2]>=1:record_discovery(a[0])
 
 	if boost>0 and slot==boost_slot:boost=maxf(0.,boost-1.)
-	if result.alive and jar.health>=70. and jar.env.issues.is_empty():
-		jar.coins+=minf(result.alive,5.)
-		if jar.coins>=120.:
-			gold+=1
-			jar.coins-=120.
+	gold+=Workshop.accrue(jar,1.)
+	if int(jar.age)%30==0:settle_offline()
 	if not jar.env.issues.is_empty() and time>=until:notify(jar.env.issues[0]+" · Inspect to diagnose")
 	if int(jar.age)%5==0:save()
 func record_discovery(n:String):
@@ -1180,9 +1271,9 @@ func particles():
 		var a=k*37.72
 		var p=Vector3(sin(a),0,cos(a))*(.3+fmod(k*1.492,2.35))
 		var rain=weather==1
-		var snow=weather==2 or (slot==3 and weather==0)
+		var snow=weather==2 or (int(jar.season)==3 and weather==0)
 		p.y=5.82-fmod(k*2.328+time*(5.8 if rain else .48),5.82)
 		if p.y<height(index(p)):continue
 		if not rain:p.x+=.2*sin(time+a)
-		shape(p,Vector3(.025,.22,.025) if rain else Vector3(.071,.049,.045),"abd5e7" if rain else "f3fdffaa" if snow else ["ff9a36","ffc4cd","f9f892","ffffff"][slot],0,Vector3(0,time,a))
+		shape(p,Vector3(.025,.22,.025) if rain else Vector3(.071,.049,.045),"abd5e7" if rain else "f3fdffaa" if snow else ["ff9a36","ffc4cd","f9f892","ffffff"][int(jar.season)%4],0,Vector3(0,time,a))
 	finish(motes)

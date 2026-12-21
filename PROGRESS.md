@@ -11,3 +11,5 @@
 
 - Phase 5–6 deployed successfully as b46ef09 (Actions 50859241919); browser smoke tested actual mobile seed placement and plant diagnostics.
 - Phase 7 wildlife first pass: connected-water navigation and land movement, persistent actors, articulated tails/wings, feeding, conditional breeding and species journal. Headless tests verify isolated ponds, paths, autonomous position changes, actor identity through rebuild, feeding and reproduction.
+
+- Phase 8 first loop: new saves restrict access to basic starter content, staged exhibition goals, naming, concrete jar purchases, gradual unlocks and passive income from displayed ecosystems. Existing advanced saves keep access. Headless tests verify all progression, rewards cannot be claimed twice and inactive exhibition income is retained.

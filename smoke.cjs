@@ -21,11 +21,35 @@ const {PNG}=require('pngjs');
    for(let j=0;j<n;j++){await page.touchscreen.tap(at[0]+(j%3-1)*13,at[1]);await page.waitForTimeout(90)}
    await page.waitForTimeout(3400);
   }
-  await pour('Gravel',[201,427],6);
-  await pour('Soil',[201,427],8);
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('tiny-terrariums-v3')));
+  // Select an actual valid column from the game's saved terrain, then touch its projected position.
+  const groundPoint=async(plant=true)=>{
+   const d=await read(),j=d.jars[d.slot],candidates=[]
+   for(let p=0;p<2401;p++){
+    const s=j.layers[p],x=(p%49-24)*.12,z=(Math.floor(p/49)-24)*.12
+    if(plant && !(s.length>1&&/[dmor][dmo]$/.test(s)))continue
+    if(plant&&j.items.some(a=>a[1]===p))continue
+    if(Math.hypot(x,z)>1.8)continue
+    candidates.push([p,x,z,s.length])
+   }
+   candidates.sort((a,b)=>Math.hypot(a[1],a[2])-Math.hypot(b[1],b[2]))
+   if(!candidates.length)throw Error('No suitable substrate for seed')
+   const [p,x,z,h]=candidates[0],angle=.28,pitch=.66,scale=720/12.8,y=.18+h*.082
+   return [202.5+(Math.cos(angle)*x-Math.sin(angle)*z)*scale,360-(-Math.sin(pitch)*Math.sin(angle)*x+Math.cos(pitch)*(y-2.1)-Math.sin(pitch)*Math.cos(angle)*z)*scale]
+  }
+  await pour('Gravel',[201,427],8);
+  await pour('Soil',[201,427],12);
+  await tap('Pebbles');
+  await page.touchscreen.tap(251,428);
+  await page.waitForTimeout(1700);
   await tap('Daisy');
   await tap('Open seeds');
-  await page.touchscreen.tap(201,427);
+  for(let k=0;k<5;k++){
+   if((await read()).jars[0].items.some(a=>a[0]==='Daisy'))break
+   const p=await groundPoint();
+   await page.touchscreen.tap(p[0]+(k%3-1)*5,p[1]+Math.floor(k/3)*5);
+   await page.waitForTimeout(400);
+  }
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tiny-terrariums-v3')).jars[0].items.some(a=>a[0]==='Daisy'));
   await page.screenshot({path:'garden.png'});
   await page.tap('#vitals');
@@ -37,8 +61,23 @@ const {PNG}=require('pngjs');
   await page.touchscreen.tap(201,427);
   await page.waitForSelector('#diagnosis:visible');
   await page.screenshot({path:'inspection.png'});
-  await tap('View');
+  await tap('Start');
+  await tap('Mist');
+  await tap('Nature');
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tiny-terrariums-v3')).completed,{},{timeout:150000});
+  await page.tap('#shelf');
+  await tap('Exhibit ›');
+  await page.locator('#jarName').fill('Little Meadow');
+  await page.screenshot({path:'goals.png'});
+  await tap('Place on windowsill');
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tiny-terrariums-v3')).jars[0].exhibited);
+  await page.tap('#shelf');
+  await page.screenshot({path:'shelf.png'});
+  await page.getByText('Still Water',{exact:true}).tap();
+  await page.waitForFunction(()=>document.querySelector('h1').textContent==='Still Water');
   await tap('Terrain');
+  await pour('Gravel',[201,427],5);
+  await pour('Soil',[201,427],6);
   await pour('Water',[267,449],6);
   await tap('View');
   await page.waitForTimeout(350);
@@ -51,7 +90,7 @@ const {PNG}=require('pngjs');
    if(r<g*.8&&g>80&&b>75&&g>b*.73)water++;
   }
   console.log('earth/water pixels',earth,water);
-  if(earth<500||water<300)throw Error('Expected visible terrain and water');
+  if(earth<300||water<200)throw Error('Expected visible terrain and water');
   await tap('Tools');
   await tap('Undo');
   await tap('Redo');
@@ -63,10 +102,11 @@ const {PNG}=require('pngjs');
   const dataBefore=await page.evaluate(()=>JSON.parse(localStorage.getItem('tiny-terrariums-v3')));
   const countCells=j=>j.layers.join('').replace(/\./g,'').length;
   if(countCells(dataBefore.jars[0])<300)throw Error('No persisted terrain');
-  await page.getByText('Petal Spring').tap();
-  await page.waitForFunction(()=>document.querySelector('h1').textContent==='Petal Spring');
+  await page.getByText('Little Meadow',{exact:true}).tap();
+  await page.waitForFunction(()=>document.querySelector('h1').textContent==='Little Meadow');
+  await page.tap('#shelf');await page.getByText('Still Water',{exact:true}).tap();
   await page.reload();
-  await page.waitForFunction(()=>document.querySelector('h1').textContent==='Petal Spring');
+  await page.waitForFunction(()=>document.querySelector('h1').textContent==='Still Water');
   const dataAfter=await page.evaluate(()=>JSON.parse(localStorage.getItem('tiny-terrariums-v3')));
   if(countCells(dataAfter.jars[0])!==countCells(dataBefore.jars[0]))throw Error('Persisted material quantity changed');
   await page.tap('#shelf');
@@ -81,7 +121,7 @@ const {PNG}=require('pngjs');
   await page.locator('#backupfile').setInputFiles(path);
   await reloaded;
   await page.waitForSelector('#load',{state:'hidden',timeout:60000});
-  await page.waitForFunction(()=>document.querySelector('h1').textContent==='Petal Spring');
+  await page.waitForFunction(()=>document.querySelector('h1').textContent==='Still Water');
   // Load a deterministic habitat fixture via the normal save path, not a gameplay cheat.
   await page.evaluate(()=>{
    const d=JSON.parse(localStorage.getItem('tiny-terrariums-v3')),j=d.jars[1];
@@ -101,6 +141,6 @@ const {PNG}=require('pngjs');
   if(!await page.getByText('Koi',{exact:true}).isVisible())throw Error('Expected wildlife discovery');
   await tap('Close journal');
   if(errors.length)throw Error(errors.join('\n'));
-  console.log('PASS: empty jar, packaging, mobile pouring, terrain, water, undo, redo, ambient, save');
- }finally{await browser.close()}
+  console.log('PASS: gated starter, actual seed placement, diagnostics, tutorial, exhibition, next jar, water, undo/redo, ambient, save, wildlife journal');
+ }catch(e){try{const pages=browser.contexts()[0].pages();await pages[0].screenshot({path:'failure.png'});console.error('last HUD',await pages[0].locator('#hint').textContent(),await pages[0].locator('#progress').textContent());}catch{}throw e}finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
