@@ -37,13 +37,42 @@ p{line-height:1.55;color:#d8e6db}
 #load{display:grid;place-content:center;text-align:center;background:#162e32;font:6cqw Georgia;padding:6cqw}
 progress{margin:5cqw auto;accent-color:#f9cc77;width:65cqw}
 [hidden]{display:none!important}
+#vitals{font-size:3.1cqw}
+.row{gap:1.4cqw}
+#tabs{width:100%;justify-content:space-evenly;gap:0;align-items:center}
+#tabs button{font-size:3.38cqw;padding:1.6cqw .7cqw}
+#tabs button:last-child{font-size:5cqw;line-height:1}
+em{font:600 2.62cqw system-ui;background:#436462;color:#fff4cd;padding:.22cqw .89cqw;border-radius:2cqw}
+#hint{background:#132430c9;padding:1.35cqw 2.5cqw;border-radius:4cqw;color:#ffedc7}
+#progress{position:absolute;top:30cqw;left:50%;transform:translateX(-50%);border-radius:4cqw;white-space:nowrap;font-size:3.1cqw;padding:1cqw 2.6cqw;background:#112430ed;color:#ffdf9d}
+#tools button{flex:1;min-width:0;padding:1cqw 0;font-size:3.02cqw}
+#tools button:disabled{opacity:.39}
+#tools .next{box-shadow:inset 0 0 0 1px #ffd78e;background:#40513b;color:#ffd88a}
+.thumb{display:block;background-image:url('catalog.png');background-size:800% 600%;width:7.6cqw;aspect-ratio:1;image-rendering:pixelated}
+#tools svg{height:7.6cqw}
+#picker,#panel{max-height:88dvh;max-width:none;width:min(96vw,54dvh);padding:4cqw;border-radius:4cqw}
+#picker .row,#panel .row{padding:0 1cqw}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.4cqw;margin-top:3cqw}
+#grid button{display:grid;place-items:center;gap:.7cqw;border-radius:2.5cqw;background:#223c40;border:1px solid #ffffff13;padding:1.5cqw 0}
+#grid .thumb{width:17cqw}
+#grid .chosen{border-color:#e2b978}
+#grid b{font-size:3.25cqw;font-weight:600}
+#grid span{font-size:2.7cqw;color:#c9c6ab}
+#categories{display:flex;justify-content:space-between;font-size:3.2cqw}
+#categories button{padding:2cqw .6cqw}
+#categories .on{color:#ffd18b;border-bottom:2px solid currentColor}
+#picker h2{font-size:6cqw}
+#camera svg{display:none}
+#camera:after{content:'◉';font-size:6cqw}
+#panel p{font-size:3.4cqw}
+#list button{font-size:3.5cqw}
 </style></head>
 <body><main><canvas id="canvas" width="360" height="640" tabindex="0"></canvas>
-<div id="ui"><header><div><small>Tiny Terrariums</small><h1 id="title">Maple Hollow</h1></div>
+<div id="ui"><header><div><small>Tiny Terrariums</small><h1 id="title">First Bloom</h1></div>
 <div id="money"><i class="coin"></i><span id="gold">30</span></div><button class="round" id="shelf" aria-label="Jar shelf"></button></header>
-<div class="row"><div id="vitals"></div><button class="round" id="sky" aria-label="Change weather"></button><button class="round" id="audio" aria-label="Toggle sound"></button><button class="round" id="watch" aria-label="Ambient mode"></button></div>
-<footer><div id="hint"></div><div id="tabs"></div><nav id="tools"></nav></footer></div>
-<dialog id="panel"><div class="row"><h2>Your shelf</h2><button onclick="panel.close()">✕</button></div><p>Healthy plants and koi earn coins while their jar is open. Keep roots in soil and moisture between 20% and 90%. Use Mist when dry.</p><div id="list"></div><button id="clear">Empty this jar</button></dialog>
+<div class="row"><div id="vitals"></div><button class="round" id="camera" aria-label="Camera angle"></button><button class="round" id="sky" aria-label="Change weather"></button><button class="round" id="audio" aria-label="Toggle sound"></button><button class="round" id="watch" aria-label="Ambient mode"></button></div>
+<div id="progress" hidden></div><footer><div id="hint"></div><div id="tabs"></div><nav id="tools"></nav></footer></div>
+<dialog id="picker"><div class="row"><h2>Collection</h2><button aria-label="Close" onclick="$('picker').close()">✕</button></div><div id="categories"></div><div id="grid"></div></dialog><dialog id="panel"><div class="row"><h2>Your shelf</h2><button onclick="panel.close()">✕</button></div><p>Healthy plants and animals earn coins in the open jar. Plants keep growing while you’re away. Keep moisture at 20–90%. Use Mist when dry. First Bloom includes a free 30× Sunbeam for 20 seconds.</p><div id="list"></div><button id="clear">Empty this jar</button></dialog>
 <div id="load">Tiny Terrariums<progress id="bar"></progress><span id="error"></span></div></main>
 <script src="$GODOT_URL"></script><script>
 const $=id=>document.getElementById(id),paths={
@@ -66,22 +95,71 @@ mute:'M3 9H7L12 5V19L7 15H3ZM16 10L21 15M16 15L21 10',
 sky:'M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5',
 watch:'M8 3H3V8M16 3H21V8M8 21H3V16M16 21H21V16M9 8L16 12L9 16Z'}
 const icon=n=>'<svg viewBox="0 0 24 24"><path d="'+paths[n]+'"/></svg>'
-const names=['Maple Hollow','Petal Spring','Sunlit Cove','Frost Cottage'],groups={Terrain:['View','Soil','Sand','Gravel','Water','Dig'],Habitat:['View','Seed','Tree','Rock','Cabin','Koi'],Care:['View','Mist','Undo','Dig']};
-let active='Terrain',tool='View',shelfData=[],current=0,coins=0,ctx
+const names=['First Bloom','Petal Spring','Sunlit Cove','Frost Cottage','Maple Hollow · Original','Spring · Original','Summer · Original','Winter · Original']
+const tabs={Trees:['Maple','Cherry','Oak','Pine','Ginkgo','Jacaranda'],Plants:['Daisy','Tulip','Lavender','Sunflower','Fern','Moss','Toadstool','Cactus','Lily','Aloe','Cosmos','Reeds'],Animals:['Koi','Goldfish','Tetra','Guppy','Rabbit','Fox','Frog','Bee','Butterfly','Snail','Turtle','Ladybird'],Stones:['Pebbles','Basalt','Jade','Sandstone','Amethyst','Aquamarine','Quartz','Cairn'],Homes:['Cabin','Cottage','Lodge','Tower','Tea house','Porch hut','Mushroom','Windmill']}
+const all=Object.values(tabs).flat()
+let active='Start',tool='View',shelfData=[],current=0,coins=0,ctx,step=0,used=false,boost=0,completed=false,category='Plants',previous='',progress='',choice='Daisy'
+const labels={Bed:'Add soil',Boost:'Sunbeam',Camera:'Angle',Undo:'Undo'}
+const groups={Start:['View','Bed','Daisy','Boost'],Terrain:['View','Soil','Sand','Gravel','Water','Dig'],Care:['View','Mist','Boost','Camera','Undo']}
 function send(s){if(window.garden)window.garden(s)}
+function thumb(n){
+ const i=all.indexOf(n)
+ return '<i class="thumb" style="background-position:'+((i%8)*100/7)+'% '+(Math.floor(i/8)*20)+'%"></i>'
+}
+function button(label,fn,parent,html,style=''){
+ const b=document.createElement('button')
+ b.className=style;b.innerHTML=html||label;b.setAttribute('aria-label',label)
+ b.onclick=fn;$(parent).append(b);return b
+}
+function habitat(n){
+ if(tabs.Trees.includes(n))return 'Soil · 2 hours'
+ if(tabs.Plants.includes(n))return (['Aloe','Cactus'].includes(n)?'Sand':n==='Lily'?'Water':'Soil')+(['Daisy','Moss','Toadstool'].includes(n)?' · 10 min':' · 30 min')
+ if(tabs.Animals.includes(n))return tabs.Animals.indexOf(n)<4?'Deep water':'Dry land'
+ return tabs.Homes.includes(n)?'Dry land':'Any ground'
+}
+function catalog(){
+ $('categories').replaceChildren();$('grid').replaceChildren()
+ for(const cat in tabs)button(cat,()=>{category=cat;catalog()},'categories',null,category===cat?'on':'')
+ for(const n of tabs[category])button(n,()=>{
+ choice=n;active='Place';$('picker').close();send(n);render()
+ },'grid',thumb(n)+'<b>'+n+'</b><span>'+habitat(n)+'</span>',n===choice?'chosen':'')
+ if(!$('picker').open)$('picker').showModal()
+}
 function render(){
-$('tabs').innerHTML=Object.keys(groups).map(n=>'<button class="'+(active===n?'on':'')+'" onclick="active=this.textContent;send(\'View\');render()">'+n+'</button>').join('')+'<button onclick="send(\'Undo\')">↶ Undo</button>'
-$('tools').innerHTML=groups[active].map(n=>'<button class="'+(tool===n?'active':'')+'" onclick="send(this.textContent)">'+icon(n)+n+'</button>').join('')
+ $('tabs').replaceChildren();$('tools').replaceChildren()
+ for(const n of ['Start','Terrain','Collection','Care']){
+ if(n==='Start'&&(current!==0||completed))continue
+ button(n,()=>{if(n==='Collection')catalog();else{active=n;send('View');render()}},'tabs',n==='Collection'?'Collection <em>46</em>':n,active===n||(active==='Place'&&n==='Collection')?'on':'')
+ }
+ button('Undo',()=>send('Undo'),'tabs','↶')
+ let options=active==='Place'?['View',choice,'Browse','Dig','Camera']:groups[active]
+ for(const n of options){
+ const label=n==='Boost'?(boost?boost+'s':used||current!==0?'Light':'Sunbeam'):labels[n]||n
+ const pic=all.includes(n)?thumb(n):icon(({Bed:'Soil',Boost:'sky',Camera:'watch',Browse:'shelf'})[n]||n)
+ const next=active==='Start'&&((step===0&&n==='Bed')||(step===1&&n==='Daisy')||(step===2&&!used&&n==='Boost'))
+ const b=button(label,()=>n==='Browse'?catalog():send(n),'tools',pic+'<span>'+label+'</span>',(tool===n?'active ':'')+(next?'next':''))
+ if(n==='Bed'&&step>0)b.disabled=true
+ if(n==='Boost'&&(boost>0||(!completed&&(current!==0||used||step<2))))b.disabled=true
+ }
 }
 window.hud=s=>{
-let [i,g,h,w,m,msg,a,data,sky]=JSON.parse(s)
-current=i;coins=g;shelfData=data
+let [i,g,h,w,m,msg,a,data,sky,pr,tutorial,st,u,bt,done,view]=JSON.parse(s)
+if(current!==i||active==='Start'&&!tutorial)active=tutorial?'Start':'Terrain'
+current=i;coins=g;shelfData=data;step=st;used=u;boost=bt;completed=done;tool=m;progress=pr
 $('load').hidden=true;$('ui').hidden=a;$('title').textContent=names[i];$('gold').textContent=g
 $('vitals').textContent='♥ '+h+'%   ·   Moisture '+w+'%'
 $('sky').innerHTML=icon(['sky','Water','Mist'][sky])
-$('hint').textContent=msg||(m==='View'?'Drag to orbit  ·  Choose a tool to build':groups.Terrain.includes(m)?'Hold on the ground to '+(m==='Dig'?'dig':'pour '+m.toLowerCase()):'Tap the ground to place '+m.toLowerCase())
-if(tool!==m){tool=m;render()}
+let hint=m==='View'?'Drag to orbit  ·  Tap the camera to change angle':groups.Terrain.includes(m)?'Hold on the ground to '+(m==='Dig'?'dig':'pour '+m.toLowerCase()):'Tap to place '+m+'  ·  '+habitat(m)
+if(active==='Start')hint=step===0?'1 / 3   ·   Add a bed of soil':step===1?(m==='Daisy'?'Tap the soil to plant your daisy':'2 / 3   ·   Select the daisy'):(used?'Watch your first seed grow':'3 / 3   ·   Try a free 30× Sunbeam or let it grow')
+if(active==='Care')hint=completed?'Grow light  ·  3 coins for 5× growth over 60s':'Finish First Bloom to unlock the grow light'
+$('hint').textContent=msg||hint
+$('progress').textContent=pr+(bt?'   ·   Boost '+bt+'s':'')
+$('progress').hidden=!pr
+const state=[i,m,st,u,bt,done,active].join()
+if(previous!==state){render();previous=state}
 }
+$('camera').innerHTML=icon('watch')
+$('camera').onclick=()=>send('Camera')
 render()
 for(let id of ['shelf','sky','audio','watch'])$(id).innerHTML=icon(id==='audio'?'mute':id)
 $('watch').onclick=()=>send('Watch')

@@ -3,7 +3,7 @@ const STEP=.12
 const R=24
 const N=49
 const SEASONS=["Autumn","Spring","Summer","Winter"]
-const SAVE="user://jars1.json"
+var boost_rate=30.
 var cam=Camera3D.new()
 var room=preload("res://room.gd").new()
 var world=Node3D.new()
@@ -14,7 +14,7 @@ var cells=[]
 var neighbours={}
 var jars=[]
 var slot=0
-var gold=30
+var gold=0
 var jar
 var mode="View"
 var angle=0.
@@ -22,7 +22,7 @@ var pitch=.39
 var time=0.
 var tick=0.
 var ambient=false
-var sound=false
+
 var fish=[]
 var effects=[]
 var falling=[]
@@ -39,7 +39,7 @@ var last_eco=0.
 var motes=Node3D.new()
 var weather=0
 var dirty=false
-var depth=0.
+
 var drops=Node3D.new()
 
 func _ready():
@@ -57,6 +57,10 @@ func _ready():
 	add_child(world)
 	add_child(drops)
 	add_child(motes)
+	var layer=CanvasLayer.new()
+	add_child(layer)
+	layer.add_child(glints)
+	glints.game=self
 	camera()
 	shader.shader=preload("res://tone.gdshader")
 	var ball=SphereMesh.new()
@@ -82,51 +86,114 @@ func _ready():
 			jars=data.jars
 			gold=int(data.gold)
 			slot=int(data.slot)
+			used=data.used
+			completed=data.completed
+			boost=data.boost
+			boost_slot=int(data.boost_slot)
+			boost_rate=data.rate
+			migrants=data.migrants
 	if jars.is_empty():
-		for s in 4:
-			jars.append(fresh(s))
+		for s in 4:jars.append(fresh(s))
+		if FileAccess.file_exists("user://jars1.json"):
+			var old=JSON.parse_string(FileAccess.get_file_as_string("user://jars1.json"))
+			if old is Dictionary:
+				migrants=true
+				for j in old.jars:
+					j.stamp=Time.get_unix_time_from_system()
+					j.unlocked=true
+					for a in j.items:
+						a[0]={"Seed":"Maple","Tree":"Maple","Rock":"Pebbles"}.get(a[0],a[0])
+					jars.append(j)
 	open_jar(slot)
 	if web:
 		callback=JavaScriptBridge.create_callback(command)
 		JavaScriptBridge.get_interface("window").garden=callback
-	notify("Drag to orbit  ·  Choose a tool to build")
 	sync_ui()
 
 func pos(i):
 	return Vector3((int(i)%N-R)*STEP,0,(floor(float(i)/N)-R)*STEP)
 func index(p):
 	return roundi(p.x/STEP)+R+N*(roundi(p.z/STEP)+R)
+const TREES=["Maple","Cherry","Oak","Pine","Ginkgo","Jacaranda"]
+const PLANTS=["Daisy","Tulip","Lavender","Sunflower","Fern","Moss","Toadstool","Cactus","Lily","Aloe","Cosmos","Reeds"]
+const ANIMALS=["Koi","Goldfish","Tetra","Guppy","Rabbit","Fox","Frog","Bee","Butterfly","Snail","Turtle","Ladybird"]
+const ROCKS=["Pebbles","Basalt","Jade","Sandstone","Amethyst","Aquamarine","Quartz","Cairn"]
+const HOMES=["Cabin","Cottage","Lodge","Tower","Tea house","Porch hut","Mushroom","Windmill"]
+const AQUATIC=["Koi","Goldfish","Tetra","Guppy"]
+const WINGS=["Bee","Butterfly","Ladybird"]
+const SAVE="user://jars2.json"
+var lid
+var glints=preload("res://glints.gd").new()
+
+var boost=0.
+var boost_slot=0
+var used=false
+var completed=false
+
+
+var selected_view=0
+var migrants=false
+func flora(n):
+	return n in TREES or n in PLANTS
+func duration(n):
+	if n in TREES:return 7200.
+	if n in ["Daisy","Moss","Toadstool"]:return 600.
+	return 1800.
+func valid_root(n,stack):
+	if n=="Lily":return stack.ends_with("w")
+	if n in ["Aloe","Cactus"]:return stack.ends_with("s")
+	return stack.ends_with("dd")
+func advance(seconds):
+
+	for a in jar.items:
+		if not flora(a[0]) or a[2]>=1:continue
+		if not valid_root(a[0],jar.layers[int(a[1])]) or jar.wet<20 or jar.wet>90:continue
+		var old=a[2]
+		a[2]=min(1.,old+seconds/duration(a[0]))
+		if floor(old*40)!=floor(a[2]*40):dirty=true
+		if a[2]>.99999:a[2]=1.
+		if a[2]>=1 and slot==0 and not completed:
+			completed=true
+			gold+=5
+			notify("First bloom  ·  +5 coins  ·  Grow light unlocked")
 func fresh(s):
 	var layers=[]
 	layers.resize(N*N)
 	layers.fill("")
-	var items=[]
-	if s==0:
-		for i in cells:
-			var p=pos(i)
-			var h=roundi(6+5*tanh(-p.z+.24*sin(p.x*2)+.54)+1.8*sin(p.x+1.2)*cos(p.z))
-			layers[i]="r".repeat(3)+"s".repeat(2)+"d".repeat(max(0,h))+"w".repeat(max(0,7-h))
-		items=[["Tree",index(Vector3(-1.25,0,-.6)),1.],["Cabin",index(Vector3(.87,0,-.85)),1.],["Koi",index(Vector3(0,0,2)),1.],["Koi",index(Vector3(.84,0,1.8)),1.]]
-	return {"layers":layers,"items":items,"health":100.,"age":0.,"wet":60.,"unlocked":s<2,"coins":0.}
+	return {"layers":layers,"items":[],"health":100.,"age":0.,"wet":60.,"unlocked":s<2,"coins":0.,"stamp":Time.get_unix_time_from_system()}
 func open_jar(s):
+	if jar:jar.stamp=Time.get_unix_time_from_system()
 	slot=s
 	jar=jars[s]
 	previous.clear()
 	clear_drops()
 	mode="View"
-	angle=0
-	pitch=.39
+	selected_view=0
+	angle=.28
+	pitch=.292
 	camera()
+	advance(clamp(Time.get_unix_time_from_system()-jar.stamp,0,86400))
+	jar.stamp=Time.get_unix_time_from_system()
 	rebuild()
+	until=0
 func save():
+	jar.stamp=Time.get_unix_time_from_system()
 	var f=FileAccess.open(SAVE,FileAccess.WRITE)
-	if f:f.store_string(JSON.stringify({"gold":gold,"slot":slot,"jars":jars}))
+	if f:f.store_string(JSON.stringify({"gold":gold,"slot":slot,"jars":jars,"used":used,"completed":completed,"boost":boost,"boost_slot":boost_slot,"rate":boost_rate,"migrants":migrants}))
+func view():
+	if mode!="View":
+		pitch=.66 if selected_view!=2 else 1.19
+	elif selected_view==0:pitch=.292
+	elif selected_view==1:pitch=.51
+	else:pitch=1.19
+	camera()
 func height(i):
 	return jar.layers[i].length()*.082+.18
 func camera():
-	var target=Vector3(0,2.87,0)
+	var target=Vector3(0,2.79 if pitch<.62 else 2.1,0)
 	cam.position=target+Vector3(sin(angle)*cos(pitch),sin(pitch),cos(angle)*cos(pitch))*20
 	cam.look_at(target)
+	if is_instance_valid(lid):lid.visible=mode=="View" and pitch<.62
 func begin():
 	batches=[[],[],[]]
 func shape(p,size,c,k=0,rot=Vector3.ZERO):
@@ -155,51 +222,219 @@ func randf2():
 func branch(a,b,w,c):
 	var t=Transform3D(Basis(Quaternion(Vector3.UP,(b-a).normalized())).scaled_local(Vector3(w,a.distance_to(b)+w*.45,w)),(a+b)/2)
 	batches[0].append([t,Color(c)])
-func tree(p,s):
-	var bark="593029"
-	var a=p
-	for v in [Vector3(-.13,.63,0),Vector3(.12,1.28,.04),Vector3(.04,1.73,0)]:
-		branch(a,p+v*s,.21*s,bark)
-		a=p+v*s
-	var palette=[["b93322","e44923","ff7925","ffac32","ffcd57"],["b75569","ec8c99","ffb1ab","ffd4bf","fff4e6"],["236249","56913b","94bd3e","b4da47","e4ef88"],["456477","658da1","a9d9ef","e8f9ff","ffffff"]][slot]
-	for j in 11:
+func tree(p,s,kind):
+	var palettes=[
+		["592036","a32b32","d94923","fc7e21","ffd15b"],
+		["702c54","b44167","e97890","ffb0ae","ffdfc6"],
+		["133142","1e584e","358462","79b855","c8df70"],
+		["192d40","235265","347170","57a98c","b1e5cb"],
+		["79442d","be6827","e59525","ffd255","fff0a0"],
+		["202943","363463","6a4d91","b48fdb","e8c8ff"]]
+	var style=TREES.find(kind)
+	var pal=palettes[style]
+	var pine=kind=="Pine"
+	var trunk=[Vector3.ZERO,Vector3(-.19,.66,0),Vector3(-.03,1.32,.05),Vector3(.28,1.94,0),Vector3(.23,2.83,0)]
+	for j in 4:
+		if pine:
+			trunk[j]=Vector3.UP*j*.72
+			trunk[j+1]=Vector3.UP*(j+1)*.72
+		branch(p+trunk[j]*s,p+trunk[j+1]*s,(.32-j*.064)*s,"3b2331")
+		branch(p+(trunk[j]+Vector3(-.07,0,.109))*s,p+(trunk[j+1]+Vector3(-.052,0,.08))*s,.075*s,"794037")
+	for j in 6:
+		branch(p+Vector3.UP*.32*s,p+Vector3(cos(j),0,sin(j))*.42*s,.12*s,"4b2933")
+	for j in (24 if pine else 13):
 		var dir=Vector3(sin(j*2.4),0,cos(j*2.4))
-		var center=p+(dir*(1.-j*.078)+Vector3.UP*(1.88+j*.111))*s
-		var elbow=p+(dir*.48+Vector3.UP*(1.24+j*.1))*s
-		branch(p+Vector3.UP*s,elbow,s*.115,bark)
-		branch(elbow,center,s*.085,bark)
-		if jar.health<=0:continue
-		for k in 46:
-			var d=Vector3(randf2(),randf2()*.5,randf2())*.58
-			if d.length()>.62:continue
-			var f=rng.randf_range(.13,.41)*s
-			var shade=clampi(roundi(1.7+d.y*5-d.x+randf2()),0,4)
-			shape(center+d*s,Vector3(f,f*.74,f),palette[shade],0,Vector3(.1,randf2(),.05))
-func cabin(p):
-	shape(p+Vector3(0,.51,0),Vector3(1.46,1.02,1.16),"44222a")
-	for i in 8:
-		shape(p+Vector3(0,.08+i*.132,0),Vector3(1.52,.117,1.19),pick(["854532","a25835","9f5234"]))
-	for j in [-1,1]:
-		shape(p+Vector3(.68*j,.54,.6),Vector3(.11,1.1,.1),"48232a")
-		shape(p+Vector3(.45*j,1.31,0),Vector3(1.23,.16,1.6),"392332",0,Vector3(0,0,-j*.69))
-		for i in 6:
-			for k in 8:
-				shape(p+Vector3(j*(.09+i*.155),1.76-.13*i,k*.204-.71),Vector3(.26,.09,.197),"e1f6ff" if slot==3 else pick(["244055","345569","426779"]),0,Vector3(0,0,-j*.69))
-		for k in 2:
-			shape(p+Vector3(j*.77,.61,.15-k*.45),Vector3(.05,.35,.26),"ffcb61aa")
-	for i in 6:
-		shape(p+Vector3(0,1.04+i*.102,.61),Vector3(1.39-i*.23,.11,.06),"ad613b")
-	shape(p+Vector3(0,1.36,.66),Vector3(.25,.23,.06),"ffde7daa")
-	shape(p+Vector3(-.29,.4,.63),Vector3(.43,.8,.08),"48222a")
-	shape(p+Vector3(-.29,.38,.69),Vector3(.33,.72,.05),"703632")
-	for x in [.19,.39]:
-		for y in [.5,.73]:
-			shape(p+Vector3(x,y,.63),Vector3(.17,.198,.08),"ffce59aa")
-	for i in 3:
-		shape(p+Vector3(-.29,.16-.07*i,.76+i*.14),Vector3(.68,.13,.23),"ab7753")
-	shape(p+Vector3(.53,1.6,-.33),Vector3(.26,.94,.3),"713e39")
-	shape(p+Vector3(.53,2.06,-.33),Vector3(.34,.13,.37),"482935")
-	effects.append(p+Vector3(.53,2.18,-.33))
+		var size=1.-float(j)/(28 if pine else 16)
+		var center=dir*(.91 if pine else 1.03)*size+Vector3.UP*((.72+j*.102) if pine else (1.94+j*.094))
+		var elbow=dir*.56*size+Vector3.UP*(center.y-.31)
+		branch(p+trunk[1 if j<6 else 2]*s,p+elbow*s,.10*s,"432536")
+		branch(p+elbow*s,p+center*s,.07*s,"603042")
+		for k in (35 if pine else 65):
+			var th=randf2()*PI
+			var r=sqrt(rng.randf())
+			var d=Vector3(cos(th)*r,.48*(1-r*r)+randf2()*.22,sin(th)*r)*(.38 if pine else .59)
+			if pine:d.y+=.24-.36*r
+			var f=rng.randf_range(.084,.225)*s
+			var tone=clampi(floori(1.6+d.y*5-d.x+randf2()*1.55),0,4)
+			shape(p+(center+d)*s,Vector3(f,.046*s,f*.86),"e5f4ff" if slot==3 and tone>=3 else pal[tone],0,Vector3(.16*randf2(),.78,.18*randf2()))
+func herb(p,s,kind):
+	var ix=PLANTS.find(kind)
+	var col=["fff5cf","ff5262","9c75ea","ffb428","a1c553","b7dc59","dc4333","7bca86","eb8bbe","80ceb0","ee779f","87c14d"][ix]
+	if kind=="Moss":
+		for j in 27:
+			shape(p+Vector3(randf2(),.08,randf2())*.32*s,Vector3(.19,.16,.19)*s,pick(["466c35","719536","b4cb52"]))
+		return
+	if kind=="Lily":
+		shape(p+Vector3.UP*.02,Vector3(.59,.044,.56)*s,"387b56",2)
+	if kind=="Cactus":
+		for j in 3:
+			var d=Vector3(j-1,0,0)*s*.155
+			shape(p+d+Vector3.UP*s*.21,Vector3(.16,.42 if j!=1 else .75,.17)*s,"40966b")
+			shape(p+d+Vector3.UP*s*.21+Vector3.FORWARD*s*.091,Vector3(.04,.32,.015)*s,"b8d871")
+		shape(p+Vector3.UP*s*.61,Vector3(.15,.09,.15)*s,"ff7799")
+		return
+	for j in (10 if kind in ["Fern","Reeds","Aloe"] else 3):
+		var d=Vector3(cos(j*2.4),0,sin(j*2.4))
+		var h=(.27+(.18 if j==0 else .04*randf2()))*(1.62 if kind in ["Sunflower","Reeds","Lavender"] else 1.)
+		if kind=="Lily":h=.10
+		var end=p+(d*(.39 if kind in ["Fern","Aloe"] else .156)+Vector3.UP*h)*s
+		branch(p,end,.045*s,"3b683e" if kind!="Toadstool" else "efdca4")
+		if kind=="Toadstool":
+			shape(end,Vector3(.3,.13,.3)*s,"9c2833",2)
+			shape(end+Vector3.UP*.08*s,Vector3(.22,.09,.22)*s,col,2)
+			shape(end+Vector3.UP*.13*s,Vector3(.072,.03,.078)*s,"fff5db")
+			continue
+		for k in 5:
+			var leaf=p.lerp(end,(k+1)*.15)
+			branch(leaf,leaf+(d.rotated(Vector3.UP,1.35 if k%2 else -1.35)*(.13-k*.012)+Vector3.UP*.08)*s,.057*s,pick(["468047","99c454","70a542"]))
+		if kind in ["Fern","Aloe","Reeds"]:
+			branch(p,end,(.092 if kind=="Aloe" else .038)*s,col)
+			if kind=="Reeds":branch(end,end+Vector3.UP*.16*s,.07*s,"a75d32")
+			continue
+		if kind=="Lavender":
+			for k in 6:shape(end+Vector3.UP*.046*k*s,Vector3.ONE*(.135-.013*k)*s,pick(["8063c3","bb9ded"]))
+			continue
+		for k in 6:
+			var a=TAU*k/6
+			shape(end+Vector3(cos(a),.12,sin(a))*.095*s,Vector3(.083,.122 if kind=="Tulip" else .055,.093)*s,col)
+		shape(end+Vector3.UP*.046*s,Vector3(.114,.09,.114)*s,"87452a" if kind=="Sunflower" else "ffb82d")
+func mineral(p,kind):
+	var k=ROCKS.find(kind)
+	var col=Color(["92878c","425062","709361","edb286","ab7ddd","6be0da","d9d8e0","6c79a3"][k])
+	var crystal=k in [4,5,6]
+	for j in (5 if crystal or k==0 else 3):
+		var d=Vector3(sin(2.4*j),0,cos(2.4*j))*min(.33,j*.15)
+		var w=(.16 if crystal else .26 if k==0 else .55)*(1.-j*.13)
+		var h=(.88 if crystal or k==1 else .16 if k==0 else .45)*(1.-j*.16)
+		if k==7:
+			h=.16
+			d=Vector3(.024*j,.16*j,0)
+		for l in 4:
+			var a=w*(1.-l*.105 if not crystal else 1.-max(l-1,0)*.34)
+			var c=col.darkened(.32-l*.12).lightened(.085*l)
+			if k==2 and l>1:c=Color("93b745")
+			shape(p+d+Vector3.UP*h*(.125+l*.25),Vector3(a,h*.25,a*.93),c,0,Vector3(0,j*.8,0))
+func home(p,kind):
+	var k=HOMES.find(kind)
+	var roof=Color(["486899","b34f32","528763","944361","397880","815437","b3313b","665993"][k])
+	var wall=Color(["ab5636","e6b682","ac7447","e2a778","f0dbac","855035","ffe2ab","e39a74"][k])
+	var tower=k in [3,7]
+	var w=.61 if tower else .85
+	var h=1.81 if tower else .99
+	if k==6:
+		shape(p+Vector3.UP*.53,Vector3(1.14,1.05,1.14),wall,2)
+		for j in 6:
+			var r=1.84-.043*j*j
+			shape(p+Vector3.UP*(1.+j*.124),Vector3(r,.14,r),roof.lightened(j*.045),2)
+			for l in 7:
+				var a=l*.897+j
+				shape(p+Vector3(cos(a)*r*.49,1.04+j*.124,sin(a)*r*.49),Vector3.ONE*.116,"fff2cc")
+	else:
+		shape(p+Vector3.UP*h*.5,Vector3(w*2,h,1.27),"442535")
+		for i in roundi(h*10):
+			shape(p+Vector3.UP*(.065+.10*i),Vector3(w*2+.025,.091,1.3),wall.darkened(.12*rng.randf()))
+		for j in 10:
+			var width=(1.-j*.094)*(w+.135)
+			if k==4:width=w+.135-j*.038
+			var y=h+j*.105
+			shape(p+Vector3.UP*y,Vector3(width*2,.11,1.32),wall.darkened(j*.022))
+			for side in [-1,1]:
+				shape(p+Vector3(side*width,y,.0),Vector3(.23,.17,1.81),"38243a")
+				for b in 10:
+					var c=roof.lightened(.24*rng.randf()) if slot!=3 else Color("ccedff")
+					shape(p+Vector3(side*width,y+.07,b*.173-.77),Vector3(.24,.101,.161),c)
+				shape(p+Vector3(side*width,y+.041,.92),Vector3(.2,.125,.053),"744037")
+				shape(p+Vector3(side*width,y+.09,.951),Vector3(.144,.037,.015),"e8a05d")
+		shape(p+Vector3.UP*(h+1.046),Vector3(.34 if k!=4 else 1.52,.115,1.87),roof.lightened(.25))
+		for side in [-1,1]:
+			for face in [-1,1]:
+				shape(p+Vector3(side*(w-.06),h*.5,.64*face),Vector3(.118,h,.115),"67332b")
+			for z in [-.29,.29]:
+				shape(p+Vector3(w*side,.55,z),Vector3(.06,.43,.33),"60302e")
+				shape(p+Vector3((w+.04)*side,.55,z),Vector3(.041,.31,.22),"ffd96aaa")
+		for x in [-.09,.09]:
+			for y in [.26,.45]:shape(p+Vector3(x,h+y,.68),Vector3(.152,.153,.065),"ffdc76aa")
+		if k==7:
+			for j in 4:
+				var a=j*PI*.5+.51
+				branch(p+Vector3(0,h,.99),p+Vector3(cos(a),h+sin(a),.99),.126,"f3d19b")
+		if k==5:
+			for j in 3:shape(p+Vector3(0,.1+j*.42,.89),Vector3(1.89,.059,.36),"603332")
+			for x in [-.78,.78]:shape(p+Vector3(x,.54,1.01),Vector3(.085,1.08,.085),"583238")
+		var cp=p+Vector3(.41,h+.8,-.31)
+		shape(cp,Vector3(.28,1.,.28),"793b37")
+		for j in 4:shape(cp+Vector3.UP*(.12+j*.1),Vector3(.297,.023,.295),"b76848")
+		shape(cp+Vector3.UP*.51,Vector3(.36,.12,.36),"422739")
+		effects.append(cp+Vector3.UP*.57)
+	shape(p+Vector3(-.23,.4,.661),Vector3(.47,.8,.135),"472337")
+	for j in 4:shape(p+Vector3(-.38+j*.097,.37,.743),Vector3(.084,.7,.045),"8c412b")
+	shape(p+Vector3(-.119,.38,.79),Vector3.ONE*.069,"ffd35baa")
+	shape(p+Vector3(.318,.51,.654),Vector3(.503,.566,.127),"69322b")
+	for x in [.216,.42]:
+		for y in [.4,.617]:shape(p+Vector3(x,y,.73),Vector3(.174,.195,.052),"ffdf70aa")
+	for j in 3:shape(p+Vector3(-.23,.15-j*.058,.82+j*.13),Vector3(.64,.103,.194),"ab6641")
+	shape(p+Vector3(-.54,.716,.75),Vector3(.12,.155,.13),"ffcd55aa")
+func creature(kind):
+	var k=ANIMALS.find(kind)
+	var c=Color(["fff5db","ff9729","43bdea","ea7992","fff4d3","b97738","7ebb48","f4c443","fa8b33","a76439","a6bb48","cb5434"][k])
+	if k<4:
+		shape(Vector3.ZERO,Vector3(.42,.15,.17),c)
+		shape(Vector3(.21,0,0),Vector3(.08,.11,.126),c)
+		for i in 2:
+			shape(Vector3(.115-i*.216,.061,0),Vector3(.09,.05,.174),["f55227","ffd539","192a62","bc3357"][k])
+		for side in [-1,1]:
+			shape(Vector3(-.262,0,.046*side),Vector3(.14,.05,.082),c.darkened(.1),0,Vector3(0,side*.58,0))
+			shape(Vector3(.024,0,.12*side),Vector3(.1,.02,.105),c.lightened(.25))
+			shape(Vector3(.16,.036,.089*side),Vector3.ONE*.042,"171928")
+		return
+	if k in [7,8,11]:
+		shape(Vector3.ZERO,Vector3(.24,.132,.13),"332131")
+		for side in [-1,1]:
+			shape(Vector3(0,.065,.107*side),Vector3(.17,.085,.135),c if k!=7 else Color("fff2c6"),0,Vector3(side*-.57,0,0))
+			shape(Vector3(.027,.062,.137*side),Vector3.ONE*.066,"ffcd43" if k==7 else "51234a")
+		shape(Vector3(-.05,0,0),Vector3(.069,.15,.147),c)
+		return
+	shape(Vector3(0,.146,0),Vector3(.405,.237,.278),c)
+	shape(Vector3(.165,.247,0),Vector3(.232,.213,.26),c)
+	for side in [-1,1]:
+		shape(Vector3(.212,.27,side*.138),Vector3.ONE*.048,"162036")
+		for x in [-.116,.125]:shape(Vector3(x,.054,.105*side),Vector3(.13,.093,.078),c.darkened(.17))
+		if k in [4,5]:
+			var h=.247 if k==4 else .117
+			shape(Vector3(.127,.32+h*.5,.082*side),Vector3(.079,h,.079),c,0,Vector3(0,0,.23))
+			shape(Vector3(.171,.32+h*.46,.082*side),Vector3(.031,h*.72,.043),"e88c74")
+		if k==6:shape(Vector3(.166,.338,side*.108),Vector3(.112,.088,.083),"c7de55")
+	if k==10:
+		shape(Vector3(-.066,.246,0),Vector3(.35,.178,.334),"4c693b")
+		shape(Vector3(-.066,.34,0),Vector3(.236,.07,.238),"829342")
+	if k==9:
+		shape(Vector3(-.026,.273,0),Vector3(.29,.27,.312),"80432d")
+		shape(Vector3(-.026,.28,0),Vector3(.164,.145,.33),"d99245")
+	shape(Vector3(-.23,.192,0),Vector3(.164,.127,.121),c.lightened(.24))
+	shape(Vector3(.286,.214,0),Vector3(.05,.042,.066),"fd957a")
+func vessel():
+	glass(3.025,3.05,5.8,"90dfff10")
+	glass(3.054,5.95,.125,"a2eded61")
+	glass(3.045,.2,.113,"cfffff59")
+	lid=Node3D.new()
+	world.add_child(lid)
+	var model=MeshInstance3D.new()
+	var cylinder=CylinderMesh.new()
+	cylinder.top_radius=3.01
+	cylinder.bottom_radius=3.01
+	cylinder.height=.38
+	cylinder.radial_segments=96
+	model.mesh=cylinder
+	model.position.y=6.25
+	var material=ShaderMaterial.new()
+	material.shader=preload("res://lid.gdshader")
+	model.material_override=material
+	lid.add_child(model)
+	begin()
+	for band in [[6.01,.065,"ffe0a1"],[6.073,.061,"aa5f38"],[6.123,.029,"f5b957"],[6.414,.025,"e28e56"]]:
+		shape(Vector3.UP*band[0],Vector3(6.054,band[1],6.054),band[2],2)
+	finish(lid)
+	lid.visible=mode=="View" and pitch<.62
 func glass(radius,y,h,c,inner=0.):
 	var m=CylinderMesh.new()
 	m.radial_segments=96
@@ -244,65 +479,62 @@ func rebuild():
 			start=end
 		var top=pos(i)+Vector3.UP*height(i)
 		if stack.ends_with("d") and jar.health>0:
-			var green=pick(["688638","a4b643","7d9931","597839"]) if slot!=3 else pick(["e3f7ff","b3d9ed"])
-			shape(top,Vector3(.122,.055,.122),green)
-			if rng.randf()<.38:
-				branch(top,top+Vector3(.05,rng.randf_range(.08,.24),.01),.035,green)
-				if rng.randf()<.17:shape(top+Vector3.UP*.18,Vector3.ONE*.084,pick(["fff2be","ffaf2d","ff6541"]))
+			if rng.randf()<.18:shape(top,Vector3(.048,.015,.048),pick(["b88051","492b2a"]))
 		if stack.ends_with("w") and rng.randf()<.065:
 			shape(top,Vector3(.11,.012,.032),"83e2d9")
-		if slot==0 and stack.ends_with("d") and rng.randf()<.035:
-			shape(top,Vector3(.24,.18,.24)*rng.randf_range(.6,1.8),pick(["827370","524853","a59b89"]),1)
-	var n=0
 	for item in jar.items:
 		var i=int(item[1])
+		rng.seed=i*357+7
 		var p=pos(i)+Vector3.UP*height(i)
-		match item[0]:
-			"Tree","Seed":tree(p,item[2])
-			"Cabin":cabin(p)
-			"Rock":shape(p,Vector3(.57,.58,.52),"92807a",1)
-			"Koi":
-				if jar.health>0 and i in water:
-					var body=Node3D.new()
-					body.position=p
-					world.add_child(body)
-					fish.append([body,n,p])
-					n+=1
+		var name_id=item[0]
+		var growth=item[2]
+		var s=.25+.75*growth
+		if name_id in ANIMALS:
+			var body=Node3D.new()
+			body.position=p
+			world.add_child(body)
+			fish.append([body,fish.size(),p,name_id])
+		elif name_id in ROCKS:mineral(p,name_id)
+		elif name_id in HOMES:home(p,name_id)
+		elif growth<.16:
+			branch(p,p+Vector3.UP*.145,.045,"659943")
+			for side in [-1,1]:
+				shape(p+Vector3(side*.074,.14,0),Vector3(.144,.067,.109),"bade61" if side==1 else "65a343",0,Vector3(0,0,side*.48))
+		elif name_id in TREES:tree(p,s,name_id)
+		else:herb(p,s,name_id)
 	finish(world)
 	for f in fish:
 		begin()
-		shape(Vector3.ZERO,Vector3(.53,.15,.2),"fff4db",1)
-		shape(Vector3(.12,.04,0),Vector3(.2,.12,.18),"ff5822",1)
-		shape(Vector3(-.1,.054,0),Vector3(.14,.09,.15),"ec4723",1)
-		for side in [-1,1]:
-			shape(Vector3(-.28,0,.06*side),Vector3(.19,.036,.084),"ff9345",0,Vector3(0,side*.52,0))
-			shape(Vector3(.04,0,.12*side),Vector3(.1,.026,.11),"ffb971")
-			shape(Vector3(.19,.052,.068*side),Vector3.ONE*.036,"241e29")
+		creature(f[3])
 		finish(f[0])
-	glass(3.025,3.02,5.69,"abecff10")
-	glass(2.6,6.08,.46,"b8f4ff25",3.025)
-	glass(2.6,6.45,.31,"ddffff24")
-	for y in [.22,5.85,6.32,6.58,6.65]:
-		glass(3.04 if y<6 else 2.68,y,.045,"e2fffbb0")
-	begin()
-	for side in [-1,1]:
-		shape(Vector3(3.026*side,3,0),Vector3(.029,5.66,.035),"c6e3dcaa")
-		for x in [2.85,2.94]:
-			shape(Vector3(side*x,4.33,sqrt(9.16-x*x)),Vector3(.065 if x<2.9 else .026,1.72,.035),"e2fffbaa")
-			shape(Vector3(side*x,3.24,sqrt(9.16-x*x)),Vector3(.04,.19,.03),"e2fffbaa")
-	finish(world)
+	vessel()
 	dirty=false
 func notify(msg):
 	status=msg
 	until=time+4
 func sync_ui():
-	if web:
-		JavaScriptBridge.get_interface("window").hud(JSON.stringify([slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health)]),weather]))
+	if not web:return
+	var progress=""
+	var ready=false
+	var plant=false
+	for a in jar.items:
+		if flora(a[0]):
+			plant=true
+			if a[2]<1:
+				ready=true
+				progress=a[0]+"  "+str(floori(a[2]*100))+"%  ·  "+str(ceili((1.-a[2])*duration(a[0])/60))+" min"
+	if plant and not ready:progress="Fully grown"
+	var tutorial=slot==0 and not completed
+	var step=0 if not jar.layers[1200].ends_with("dd") else 1
+	if plant:step=2
+	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health)]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view]
+	JavaScriptBridge.get_interface("window").hud(JSON.stringify(info))
 func command(args):
 	var cmd=str(args[0])
 	pressed=false
+	until=0
 	if cmd.begins_with("jar"):
-		var s=int(cmd.right(1))
+		var s=int(cmd.substr(3))
 		if not jars[s].unlocked:
 			if gold<20:
 				notify("Grow a healthy habitat to earn more coins")
@@ -314,6 +546,39 @@ func command(args):
 	elif cmd=="Watch":
 		ambient=!ambient
 		mode="View"
+		selected_view=0
+		view()
+	elif cmd=="Camera":
+		selected_view=(selected_view+1)%3
+		mode="View"
+		angle=.28
+		view()
+	elif cmd=="Bed":
+		remember()
+		for i in cells:
+			if jar.layers[i].is_empty():jar.layers[i]="ddd"
+		dirty=true
+		mode="View"
+		view()
+		notify("Soil added  ·  Plant a daisy in the centre")
+	elif cmd=="Boost":
+		if not jar.items.any(func(a):return flora(a[0]) and a[2]<1):
+			notify("Plant something first")
+		elif boost>0:notify("Growth boost is active")
+		elif slot==0 and not used:
+			used=true
+			boost_slot=slot
+			boost_rate=30
+			boost=20
+			notify("Sunbeam  ·  30× growth for 20 seconds")
+		elif not completed:notify("Finish your first bloom to unlock Grow light")
+		elif gold>=3:
+			gold-=3
+			boost_slot=slot
+			boost_rate=5
+			boost=60
+			notify("Grow light  ·  5× growth for one minute")
+		else:notify("Grow light costs 3 coins")
 	elif cmd=="Undo":
 		clear_drops()
 		if previous.size():
@@ -326,14 +591,15 @@ func command(args):
 		jar=fresh(1)
 		jars[slot]=jar
 		rebuild()
-		mode="Soil"
+		mode="View"
+		view()
 	elif cmd=="Mist":
-		jar.wet=min(100.,jar.wet+16)
+		jar.wet=min(100.,jar.wet+12)
 		notify("Misted the soil")
 	elif cmd=="Sky":weather=(weather+1)%3
 	else:
 		mode=cmd
-		until=0
+		view()
 	save()
 	sync_ui()
 func remember():
@@ -371,7 +637,7 @@ func _input(event):
 		point=event.position
 	if event is InputEventKey and event.pressed and not web:
 		var keys=[KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0,KEY_SPACE,KEY_M,KEY_Z]
-		if event.keycode in keys:command([["View","Sand","Soil","Water","Rock","Seed","Tree","Cabin","Koi","Dig","Watch","Mist","Undo"][keys.find(event.keycode)]])
+		if event.keycode in keys:command([["View","Sand","Soil","Water","Pebbles","Daisy","Maple","Cabin","Koi","Dig","Watch","Mist","Undo"][keys.find(event.keycode)]])
 func apply_tool():
 	last=time
 	var i=target_at(point)
@@ -399,24 +665,32 @@ func apply_tool():
 			finish(node)
 			falling.append([node,time,i,{"Sand":"s","Soil":"d","Water":"w","Gravel":"r"}[mode],height(i)])
 		return
-	if jar.items.size()>=40:
+	if jar.items.size()>=72:
 		notify("Jar full · Dig to remove an object")
 		return
-	if mode=="Koi" and not stack.ends_with("www"):
-		notify("Koi need at least three layers of water")
+	if mode in AQUATIC and not stack.ends_with("www"):
+		notify("Fish need at least three layers of water")
 		return
-	if mode in ["Seed","Tree"] and not stack.ends_with("dd"):
-		notify("Plant in at least two layers of soil")
+	if flora(mode) and not valid_root(mode,stack):
+		notify("Choose water for lilies" if mode=="Lily" else "Plant in sand" if mode in ["Aloe","Cactus"] else "Plant in at least two layers of soil")
 		return
-	if mode=="Cabin" and (stack.is_empty() or stack.ends_with("w") or pos(i).length()>1.91):
-		notify("Choose dry land nearer the centre")
+	if (mode in HOMES or (mode in ANIMALS and mode not in AQUATIC)) and (stack.is_empty() or stack.ends_with("w")):
+		notify("Choose dry land")
 		return
-	if mode in ["Seed","Tree"] and pos(i).length()>1.8:
-		notify("Leave room for branches near the glass")
+	if (mode in HOMES or mode in TREES) and (pos(i).length()>1.83 or height(i)>2.31):
+		notify("Choose lower ground near the centre")
 		return
-	jar.items.append([mode,i,.15 if mode=="Seed" else 1.])
+	if jar.items.any(func(a):return int(a[1])==i):
+		notify("Already occupied  ·  Pick another spot")
+		return
+	jar.items.append([mode,i,0. if flora(mode) else 1.])
 	if jar.health<=0:jar.health=35.
 	dirty=true
+	if slot==0 and not completed and flora(mode):
+		mode="View"
+		view()
+		pressed=false
+	sync_ui()
 func settle():
 	var changed=false
 	for i in cells:
@@ -435,35 +709,50 @@ func settle():
 	return changed
 func ecology():
 	jar.age+=1
-	jar.wet=clampf(jar.wet+(.6 if weather==1 else -.09),0,100)
 	var life=0
 	var risk=""
 	for a in jar.items:
 		var stack=jar.layers[int(a[1])]
-		if a[0]=="Koi":
+		if a[0] in ANIMALS:
 			life+=1
-			if not stack.ends_with("www"):risk="Koi need deeper water"
-		elif a[0] in ["Tree","Seed"]:
+			if a[0] in AQUATIC and not stack.ends_with("www"):risk="Fish need deeper water"
+			elif a[0] not in AQUATIC and stack.ends_with("w"):risk="Land animals need dry ground"
+		elif flora(a[0]):
 			life+=1
-			if not stack.ends_with("dd"):risk="Roots need exposed soil"
-			elif jar.wet<20:risk="Dry roots · Use Mist"
-			elif jar.wet>90:risk="Too wet · Switch to clear skies"
-			elif a[2]<1 and jar.health>0:
-				a[2]=min(1.,a[2]+.025)
-				dirty=true
+			if not valid_root(a[0],stack):risk="Check the ground under "+a[0]
+			elif jar.wet<20:risk="Dry roots  ·  Use Mist"
+			elif jar.wet>90:risk="Too wet  ·  Switch to clear skies"
 	if life and jar.health>0:
-		jar.health=clampf(jar.health+(1 if risk=="" else -2),0,100)
+		jar.wet=clampf(jar.wet+(.021 if weather==1 else -.042 if jar.wet>90 else -.004),0,100)
+		jar.health=clampf(jar.health+(.2 if risk=="" else -.18),0,100)
 		if risk!="":notify(risk)
 		elif jar.health>=70:
 			jar.coins+=min(life,5)
-			if jar.coins>=24:
+			if jar.coins>=120:
 				gold+=1
-				jar.coins-=24
+				jar.coins-=120
+		advance(boost_rate if boost>0 and slot==boost_slot else 1.)
+		if boost>0 and slot==boost_slot:boost-=1.
 		if jar.health==0:
-			jar.items=jar.items.filter(func(a):return a[0] not in ["Koi","Seed","Tree"])
+			jar.items=jar.items.filter(func(a):return a[0] not in ANIMALS and not flora(a[0]))
 			dirty=true
-	if jar.health==0:notify("Habitat lost · Replant to start again")
+	if jar.health==0:notify("Habitat lost  ·  Replant to begin again")
 	if int(jar.age)%5==0:save()
+func animate_animals():
+	for f in fish:
+		var t=time*.66+f[1]*2.7
+		var water=f[3] in AQUATIC
+		var fly=f[3] in WINGS
+		var radius=.81 if water or fly else .26
+		if f[3]=="Snail":t*=.18
+		var q=f[2]+Vector3(radius*sin(t),0,radius*.51*cos(t))
+		var i=index(q)
+		if neighbours.has(i) and (fly or jar.layers[i].ends_with("w")==water):
+			q.y=height(i)+(.044 if water else 0.)
+			if fly:q.y+=.84+.28*sin(t*3)
+			elif not water:q.y+=max(0,sin(t*5))*(.12 if f[3] in ["Rabbit","Frog"] else .023)
+			f[0].rotation.y=atan2(.51*sin(t),cos(t))+.09*sin(t*12)
+			f[0].position=q
 func _process(dt):
 	time+=dt
 	if ambient:
@@ -480,18 +769,13 @@ func _process(dt):
 			falling.erase(d)
 			if falling.is_empty() and not pressed:save()
 			dirty=true
-	for f in fish:
-		var t=time*.66+f[1]*2.7
-		var q=f[2]+Vector3(.8*sin(t),0,.35*cos(t))
-		var i=index(q)
-		if neighbours.has(i) and jar.layers[i].ends_with("w"):
-			q.y=height(i)+.044
-			f[0].rotation.y=atan2(.35*sin(t),.8*cos(t))+.13*sin(t*12)
-			f[0].position=q
+	animate_animals()
+	glints.queue_redraw()
 	tick+=dt
 	if tick>.125:
 		tick-=.125
-		if not ambient and time-last_eco>=1:
+		if ambient:last_eco=time
+		if time-last_eco>=1:
 			last_eco=time
 			ecology()
 		if dirty:
@@ -501,7 +785,7 @@ func _process(dt):
 			dirty=settle()
 		particles()
 		room.clock=time
-		room.night=.5-.5*cos(time*.033)
+		room.night=.5-.5*cos(time*.0052)
 		RenderingServer.global_shader_parameter_set("daylight",1.-room.night)
 		room.queue_redraw()
 		sync_ui()
@@ -509,15 +793,20 @@ func particles():
 	for child in motes.get_children():child.queue_free()
 	begin()
 	for chimney in effects:
-		for k in 8:
-			var t=fmod(k*.125+time*.36,1.)
-			shape(chimney+Vector3(.22*sin(t*5+time)+.16,t*1.53,0),Vector3.ONE*(.06+.14*sin(t*PI)),"decbb9",1)
+		for k in 6:
+			var t=fmod(k/6.+floor(time*7.)/35.,1.)
+			if chimney.y+t*1.12>5.69:continue
+			var c=chimney+Vector3(.24*t+.093*sin(t*7-time),t*1.12,0)
+			for j in 5:
+				var pt=c+Vector3(sin(j*4.+k),cos(j*2.),0)*t*.12
+				shape(pt.snapped(Vector3.ONE*.025),Vector3.ONE*(.054+.046*sin(PI*t)-.043*t),["b7a3ad","d4c1c1","ffdec5"][j%3])
 	for f in fish:
+		if f[3] not in AQUATIC:continue
 		for k in 7:
 			var a=k*.897
 			var t=fmod(time*.58,1.)
 			shape(f[0].position+Vector3(cos(a)*(.26+.26*t),-.034,sin(a)*(.24+.15*t)),Vector3(.075,.018,.025),"94e2dd")
-	for k in (18 if weather==0 else 100):
+	for k in ((0 if jar.items.is_empty() else 12) if weather==0 else 100):
 		var a=k*37.72
 		var p=Vector3(sin(a),0,cos(a))*(.3+fmod(k*1.492,2.35))
 		var rain=weather==1
