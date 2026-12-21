@@ -1,6 +1,6 @@
 # Construction milestone
 - v2 deployed baseline: empty jar, 46 miniatures, slow growth, basic shelf and ambient view.
 - v3: replaced height-column settling with granular occupancy. Kept backward-compatible column serialization and the original art models.
-- Automated headless checks: gravity, sand/water conservation, cavity collapse, rock displacement, spring recirculation, material purchases and undo/redo, save roundtrip.
-- Performance: chunk meshes, adaptive active-cell and mesh budgets, runtime telemetry in shelf panel.
+- Automated headless checks: gravity, sand/water conservation, cavity collapse, rock displacement, spring recirculation, communicating reservoirs, material inventory and undo/redo, save roundtrip.
+- Performance: CPU benchmark `tests/benchmark.gd` stress run (2424 cells) measured physics p95 12.1ms and mesh p95 16.8ms on the development executor. These are separate CPU measurements, not phone FPS. Time budgets reduce spikes but larger scenes need further profiling. Chunk meshes, adaptive active-cell and mesh budgets, runtime telemetry in shelf panel.
 - Manual Godot screenshots captured of blank jar, a manually prepared pond and pouring. Browser workflow captures actual touch playtest and gates publishing.

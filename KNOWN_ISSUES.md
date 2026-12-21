@@ -1,5 +1,5 @@
 # Known issues and limits
-- Water is a full-cell gravity/spill model with one-way drainage into voids; pressure equalization, continuous fluid mass and refraction remain incomplete.
+- Water is a full-cell gravity/spill model with one-way drainage into voids; bounded connected-reservoir pressure relaxation is implemented; pressure under very large bodies, continuous fluid mass and refraction remain incomplete.
 - Rock chunks move vertically as coherent bodies; rotation, rolling and dynamic structural support for buildings remain incomplete.
 - Clay/soil cohesion is simplified; tamp only collapses existing voids. Erosion, snow/ice interactions and advanced substrate chemistry remain incomplete.
 - Package opening is a button plus tilted illustrated feedback, not physically torn 3D packaging.

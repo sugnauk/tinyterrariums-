@@ -52,7 +52,12 @@ func package():
 	var mat=game.MATERIAL_TO_ID[game.mode]
 	if not game.opened.has(game.mode):return
 	var p=game.point
-	var a=Vector2(clamp(p.x-22,16,320),clamp(p.y-74,90,485))
+	if game.last_hit>=0:
+		var center=game.pos(game.last_hit)+Vector3.UP*(.18+.082*mini(60,maxi(42,game.sim.tops[game.last_hit]+12)))
+		p=game.cam.unproject_position(center)
+		var aim=game.cam.unproject_position(game.pos(game.last_hit)+Vector3.UP*game.height(game.last_hit))
+		draw_arc(aim,12,0,TAU,32,Color("ffdf8e",.7),1)
+	var a=Vector2(clamp(p.x-10,16,320),clamp(p.y-27,60,485))
 	draw_set_transform(a,-.61)
 	var color=Color("c9a16c") if mat!=4 else Color("508d9b")
 	var pts=PackedVector2Array([Vector2(-21,-28),Vector2(15,-28),Vector2(21,-14),Vector2(19,20),Vector2(-16,22),Vector2(-22,8)])

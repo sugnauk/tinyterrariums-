@@ -35,7 +35,7 @@ func flush(limit:int=10):
 		rebuild_chunk(c)
 		sim.chunks.erase(c)
 		chunks_built+=1
-		if chunks_built>=limit:break
+		if chunks_built>=limit or (limit<64 and Time.get_ticks_usec()-start>6500):break
 	build_us=Time.get_ticks_usec()-start
 func rebuild_chunk(c:Vector2i):
 	if not nodes.has(c):

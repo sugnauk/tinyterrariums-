@@ -123,26 +123,30 @@ func _ready():
 			if pos(j).length()<2.91 and j>=0 and j<N*N and abs(pos(j).x-pos(i).x)<.2:
 				neighbours[i].append(j)
 	var load_path=SAVE
-	if not FileAccess.file_exists(load_path):load_path=SAVE+".bak" if FileAccess.file_exists(SAVE+".bak") else "user://jars2.json"
-	if FileAccess.file_exists(load_path):
-		var data=JSON.parse_string(FileAccess.get_file_as_string(load_path))
-		if not data is Dictionary and FileAccess.file_exists(SAVE+".bak"):
-			data=JSON.parse_string(FileAccess.get_file_as_string(SAVE+".bak"))
-		if data is Dictionary:
-			jars=data.jars
-			gold=int(data.gold)
-			slot=int(data.slot)
-			used=data.used
-			completed=data.completed
-			boost=data.boost
-			boost_slot=int(data.boost_slot)
-			boost_rate=data.rate
-			migrants=data.migrants
-			supply=data.get("supply",supply)
-			opened=data.get("opened",{})
-			flow=int(data.get("flow",2))
-			for j in jars:
-				if not j.has("springs"):j["springs"]=[]
+	if not FileAccess.file_exists(load_path):
+		load_path=SAVE+".bak" if FileAccess.file_exists(SAVE+".bak") else SAVE+".tmp" if FileAccess.file_exists(SAVE+".tmp") else "user://jars2.json"
+	var data=null
+	if web:
+		data=JSON.parse_string(str(JavaScriptBridge.get_interface("window").readSave()))
+	if not data is Dictionary and FileAccess.file_exists(load_path):
+		data=JSON.parse_string(FileAccess.get_file_as_string(load_path))
+	if not data is Dictionary and FileAccess.file_exists(SAVE+".bak"):
+		data=JSON.parse_string(FileAccess.get_file_as_string(SAVE+".bak"))
+	if data is Dictionary:
+		jars=data.jars
+		gold=int(data.gold)
+		slot=int(data.slot)
+		used=data.used
+		completed=data.completed
+		boost=data.boost
+		boost_slot=int(data.boost_slot)
+		boost_rate=data.rate
+		migrants=data.migrants
+		supply=data.get("supply",supply)
+		opened=data.get("opened",{})
+		flow=int(data.get("flow",2))
+		for j in jars:
+			if not j.has("springs"):j["springs"]=[]
 	if jars.is_empty():
 		for s in 4:jars.append(fresh(s))
 		if FileAccess.file_exists("user://jars1.json"):
@@ -240,9 +244,11 @@ func save():
 	flush_sim()
 	jar.stamp=Time.get_unix_time_from_system()
 	var data={"version":3,"gold":gold,"slot":slot,"jars":jars,"used":used,"completed":completed,"boost":boost,"boost_slot":boost_slot,"rate":boost_rate,"migrants":migrants,"supply":supply,"opened":opened,"flow":flow}
+	var payload=JSON.stringify(data)
+	if web and JavaScriptBridge.get_interface("window").writeSave(payload):return
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
 	if f==null:return
-	f.store_string(JSON.stringify(data))
+	f.store_string(payload)
 	f.close()
 	if FileAccess.file_exists(SAVE):
 		DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE),ProjectSettings.globalize_path(SAVE+".bak"))
@@ -702,7 +708,10 @@ func target_at(screen):
 	for k in 215:
 		var q=p-dir*(10.7-.05*k)
 		var i=index(q)
-		if q.length_squared()-q.y*q.y<8.45 and neighbours.has(i) and q.y<=height(i)+.026:return i
+		if q.length_squared()-q.y*q.y<8.45 and neighbours.has(i):
+			var support=0
+			while support<sim.tops[i] and sim.grid[i+support*Sim.PLANE]!=0:support+=1
+			if q.y<=.18+support*.082+.026:return i
 	return -1
 func _input(event):
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:

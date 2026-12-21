@@ -18,11 +18,13 @@ var changed={}
 var chunks={}
 var count=PackedInt32Array()
 var rng=RandomNumberGenerator.new()
+var wet_cells={}
 var rocks=[]
 var rock_of={}
 var steps=0
 var processed=0
 var time_us=0
+var time_budget_us=8500
 var dirty_meshes=0
 
 func _init():
@@ -75,6 +77,8 @@ func put(i:int,m:int):
 	count[old]-=1
 	count[m]+=1
 	grid[i]=m
+	if old==WATER:wet_cells.erase(i)
+	if m==WATER:wet_cells[i]=true
 	var p=col(i)
 	if m!=0:tops[p]=max(tops[p],y(i)+1)
 	elif y(i)+1==tops[p]:update_top(p)
@@ -92,6 +96,7 @@ func load_columns(layers:Array):
 	count.fill(0)
 	count[0]=SIZE
 	active.clear()
+	wet_cells.clear()
 	rocks.clear()
 	rock_of.clear()
 	chunks.clear()
@@ -104,6 +109,7 @@ func load_columns(layers:Array):
 			if m<=0:continue
 			var i=p+h*PLANE
 			grid[i]=m
+			if m==WATER:wet_cells[i]=true
 			count[m]+=1
 			count[0]-=1
 			tops[p]=h+1
@@ -137,7 +143,7 @@ func tick(budget:int=4500)->int:
 	var keys=active.keys()
 	var visited={}
 	for i in keys:
-		if processed>=budget:break
+		if processed>=budget or (processed>0 and processed%48==0 and Time.get_ticks_usec()-start>time_budget_us):break
 		if visited.has(i):continue
 		active.erase(i)
 		if grid[i]==0:continue
@@ -197,6 +203,8 @@ func tick(budget:int=4500)->int:
 					visited[j-PLANE]=true
 					moved+=1
 					break
+	if steps%16==0 and count[WATER]>0 and Time.get_ticks_usec()-start<time_budget_us*.65 and (moved>0 or active.size()>0 or steps%64==0):
+		moved+=equalize(3500)
 	time_us=Time.get_ticks_usec()-start
 	return moved
 
@@ -289,3 +297,49 @@ func remove_rock(p:int)->bool:
 		rock_of.erase(j)
 	rocks[id]=[]
 	return true
+func equalize(budget:int=8000)->int:
+	# Hydrostatic relaxation inside connected water. Only transfer from an
+	# exposed high surface to the lowest accessible void that can support liquid.
+	# This permits communicating vessels to rise on both sides of a low tunnel.
+	if count[WATER]<8:return 0
+	var start=Time.get_ticks_usec()
+	var seen={}
+	var visited_count=0
+	var transfers=0
+	for source in wet_cells.keys():
+		if visited_count>=budget:break
+		if seen.has(source):continue
+		var queue=[source]
+		seen[source]=true
+		var cursor=0
+		var highest=-1
+		var lowest=-1
+		var high=-1
+		var low=H
+		while cursor<queue.size() and visited_count<budget:
+			var i=queue[cursor]
+			cursor+=1
+			visited_count+=1
+			if visited_count%48==0 and Time.get_ticks_usec()-start>time_budget_us*.5:return transfers
+			var level=y(i)
+			var ns=horizontal(i)
+			if level>0:ns.append(i-PLANE)
+			if level<H-1:ns.append(i+PLANE)
+			if level>high and (level==H-1 or grid[i+PLANE]==0):
+				highest=i
+				high=level
+			for j in ns:
+				if grid[j]==WATER:
+					if not seen.has(j):
+						seen[j]=true
+						queue.append(j)
+				elif grid[j]==0:
+					var h=y(j)
+					if h<low and (h==0 or grid[j-PLANE]!=0):
+						lowest=j
+						low=h
+		if cursor<queue.size():break
+		if highest>=0 and lowest>=0 and high>low+1:
+			swap(highest,lowest)
+			transfers+=1
+	return transfers

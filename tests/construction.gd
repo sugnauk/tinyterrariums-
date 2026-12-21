@@ -11,6 +11,7 @@ func run():
 	var layers=[]
 	layers.resize(Sim.PLANE)
 	layers.fill("")
+	sim.time_budget_us=50000
 	sim.load_columns(layers)
 	var center=24+Sim.N*24
 	var total=0
@@ -52,10 +53,26 @@ func run():
 	check(clone.count[14]==rock_qty and clone.count[4]==rock_w,"solid rock and water displacement conservation")
 	check(clone.rocks[0].size()==rock_qty,"coherent solid body")
 	print("PASS: sand, water, collision, conservation, cavity, serialization; ",sim.units()," cells; last step ",sim.time_us,"us")
+	var u=Sim.new()
+	u.load_columns(layers.map(func(a):return ""))
+	# Two wells connected at the bottom, isolated by clay everywhere else.
+	for x in range(-1,6):
+		for z in range(-1,2):
+			for h in 8:
+				var p=center+x+z*Sim.N+h*Sim.PLANE
+				if z!=0 or x==-1 or x==5 or (x in [1,2,3] and h>0):u.put(p,5)
+	for x in range(0,5):u.put(center+x,4)
+	for h in range(1,7):u.put(center+h*Sim.PLANE,4)
+	var before=u.count[4]
+	for k in 6:u.equalize()
+	check(u.count[4]==before,"communicating reservoir water conserved")
+	check(u.tops[center+4]>=3 and u.tops[center]<7,"connected well rises")
+	print("PASS: communicating reservoirs")
 	var game=load("res://jar.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
 	check(game.sim.units()==0,"fresh empty jar")
+	game.sim.time_budget_us=50000
 	game.command(["Gravel"])
 	game.command(["Open"])
 	game.point=Vector2(180,375)

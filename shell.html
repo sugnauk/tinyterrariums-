@@ -235,6 +235,24 @@ $('canvas').addEventListener('pointermove',e=>{
  if(fingers.size===2){const [a,b]=[...fingers.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)send('Zoom'+((d-pinch)/180));pinch=d}
 })
 for(const e of ['pointerup','pointercancel'])$('canvas').addEventListener(e,event=>{fingers.delete(event.pointerId);pinch=0})
+const saveKey='tiny-terrariums-v3'
+window.readSave=()=>{
+ try{
+  for(const k of [saveKey,saveKey+'-backup']){
+   const value=localStorage.getItem(k);if(value){try{const d=JSON.parse(value);if(d.version===3&&Array.isArray(d.jars))return value}catch(e){}}
+  }
+ }catch(e){}
+ return ''
+}
+window.writeSave=value=>{
+ try{
+  const previous=localStorage.getItem(saveKey)
+  if(previous)try{localStorage.setItem(saveKey+'-backup',previous)}catch(e){}
+  localStorage.setItem(saveKey,value);return true
+ }catch(e){return false}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)send('Save')})
+addEventListener('pagehide',()=>send('Save'))
 const config=$GODOT_CONFIG
 if(!document.createElement('canvas').getContext('webgl2')){
  $('bar').hidden=true
