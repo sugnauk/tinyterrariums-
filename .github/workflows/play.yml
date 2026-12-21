@@ -2,7 +2,6 @@ name: Tiny Terrariums playtest
 on:
   push:
     branches: [main]
-    paths: ["**.gd", "*.godot", "*.tscn", "*.cfg", "*.gdshader", "*.html"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +22,7 @@ jobs:
           unzip /tmp/editor.zip -d /tmp
           sudo install /tmp/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
           curl -fsSL --retry 3 "${base}_export_templates.tpz" -o /tmp/templates.zip
+          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
           unzip -j /tmp/templates.zip templates/web_nothreads_release.zip -d ~/.local/share/godot/export_templates/4.8.stable
       - name: Export
         run: |
@@ -30,6 +30,11 @@ jobs:
           godot --headless --import
           godot --headless --export-release Web build/index.html
           test -s build/index.wasm
+      - name: Browser smoke test
+        run: |
+          python3 -m http.server 8127 --directory build --bind 127.0.0.1 &
+          npm install --no-save playwright-core@1.56.1
+          node smoke.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: tiny-terrariums-web
