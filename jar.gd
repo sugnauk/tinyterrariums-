@@ -565,7 +565,7 @@ func command(args):
 		if not jar.items.any(func(a):return flora(a[0]) and a[2]<1):
 			notify("Plant something first")
 		elif boost>0:notify("Growth boost is active")
-		elif slot==0 and not used:
+		elif slot==0 and not used and not completed:
 			used=true
 			boost_slot=slot
 			boost_rate=30

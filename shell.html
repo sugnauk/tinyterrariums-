@@ -134,7 +134,7 @@ function render(){
  button('Undo',()=>send('Undo'),'tabs','↶')
  let options=active==='Place'?['View',choice,'Browse','Dig','Camera']:groups[active]
  for(const n of options){
- const label=n==='Boost'?(boost?boost+'s':used||current!==0?'Light':'Sunbeam'):labels[n]||n
+ const label=n==='Boost'?(boost?boost+'s':used||completed||current!==0?'Light':'Sunbeam'):labels[n]||n
  const pic=all.includes(n)?thumb(n):icon(({Bed:'Soil',Boost:'sky',Camera:'watch',Browse:'shelf'})[n]||n)
  const next=active==='Start'&&((step===0&&n==='Bed')||(step===1&&n==='Daisy')||(step===2&&!used&&n==='Boost'))
  const b=button(label,()=>n==='Browse'?catalog():send(n),'tools',pic+'<span>'+label+'</span>',(tool===n?'active ':'')+(next?'next':''))
