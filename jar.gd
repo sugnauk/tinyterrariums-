@@ -25,6 +25,7 @@ var ambient=false
 
 var fish=[]
 const Wild=preload("res://wildlife.gd")
+const Visitors=preload("res://visitors.gd")
 var wildlife_root=Node3D.new()
 var actor_uid=0
 var discoveries={}
@@ -311,6 +312,16 @@ func open_jar(s):
 	jar.stamp=Time.get_unix_time_from_system()
 	rebuild(true)
 	until=0
+func register_visitors(j:Dictionary,report:Dictionary,offline:bool):
+	for v in report.arrivals:
+		record_discovery(v.name)
+		var d:Dictionary=discoveries[v.name]
+		d.habitat=true
+		d.sightings=int(d.get("sightings",0))+1
+		d.last_sighting=v.stamp
+		d.sighting_jar=j.get("name","Terrarium")
+		if not offline:notify(v.name+" is visiting your terrarium!")
+	if j==jar and report.changed:dirty=true
 func settle_offline(include_active=false):
 	var now=Time.get_unix_time_from_system()
 	for j in jars:
@@ -319,13 +330,27 @@ func settle_offline(include_active=false):
 		if j==jar and (not include_active or elapsed<.25):continue
 		if j!=jar and elapsed<2.:continue
 		if not j.items.is_empty():
+			var away=elapsed
+			var earned=0
+			var blooms=0
+			var sightings=[]
 			while elapsed>0.:
 				var dt=minf(elapsed,1800.)
-				Eco.step(j,dt,int(j.season),Climate.weather(j),1.,true)
+				Eco.ensure(j)
+				var before=Visitors.qualified(j) if dt>=60. else {}
+				var result=Eco.step(j,dt,int(j.season),Climate.weather(j),1.,true)
+				blooms+=int(result.matured)
 				if dt>=60. and (legacy_access or tier>=4):Climate.offline(j,dt)
-				gold+=Workshop.accrue(j,dt)
+				var visit=Visitors.advance(j,dt,now-elapsed+dt,true,before)
+				register_visitors(j,visit,true)
+				for v in visit.arrivals:sightings.append(v.name)
+				var coins=Workshop.accrue(j,dt)
+				earned+=coins
+				gold+=coins
 				if not contract.is_empty() and int(contract.jar)==jars.find(j):Commerce.advance(contract,j,dt)
 				elapsed-=dt
+			if (away>=60. and (earned>0 or blooms>0)) or not sightings.is_empty():
+				j.return_report={"elapsed":away,"earned":earned,"blooms":blooms,"visits":sightings,"stamp":now}
 		j.stamp=now
 func permitted(n:String)->bool:
 	return legacy_access or Workshop.required(n)<=tier
@@ -892,7 +917,7 @@ func sync_ui():
 		goal_cache=Workshop.goals(jar,slot)
 		goal_clock=time
 	var goals=goal_cache
-	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health),j.name,j.exhibited,Workshop.hourly(j),int(j.stage),bool(j.get("vacant",false)),bool(j.get("ever_exhibited",j.exhibited))]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES,discoveries,tier,legacy_access,goals,jar.name,jar.exhibited,Workshop.COSTS,Workshop.hourly(jar),stock,Commerce.CONTRACTS,contract,fulfilled,reputation,archive.size(),Commerce.sale_price(jar),bool(jar.get("vacant",false)),pricebook,pending_build,jar.climate,Climate.NAMES,{"Trees":TREES,"Plants":PLANTS,"Animals":ANIMALS,"Stones":ROCKS,"Homes":HOMES.filter(func(n):return n not in Catalog.DECOR),"Decor":Catalog.DECOR},Catalog.ALL,catalog_tiers,seed_info()]
+	var info=[slot,gold,roundi(jar.health),roundi(jar.wet),mode,status if time<until else "",ambient,jars.map(func(j):return [j.unlocked,j.items.size(),int(j.health),j.name,j.exhibited,Workshop.hourly(j),int(j.stage),bool(j.get("vacant",false)),bool(j.get("ever_exhibited",j.exhibited))]),weather,progress,tutorial,step,used,ceili(boost),completed,selected_view,supply,MATERIAL_TO_ID.get(mode,0),opened.has(mode),flow,sim.units(),sim.active.size(),sim.time_us,terrain.build_us,Engine.get_frames_per_second(),jar.springs.size(),jar.env,inspect_data,flora(mode),seed_open.has(mode),Eco.SPECIES,discoveries,tier,legacy_access,goals,jar.name,jar.exhibited,Workshop.COSTS,Workshop.hourly(jar),stock,Commerce.CONTRACTS,contract,fulfilled,reputation,archive.size(),Commerce.sale_price(jar),bool(jar.get("vacant",false)),pricebook,pending_build,jar.climate,Climate.NAMES,{"Trees":TREES,"Plants":PLANTS,"Animals":ANIMALS,"Stones":ROCKS,"Homes":HOMES.filter(func(n):return n not in Catalog.DECOR),"Decor":Catalog.DECOR},Catalog.ALL,catalog_tiers,seed_info(),Visitors.report(jar,Time.get_unix_time_from_system()),jar.get("return_report",{})]
 	JavaScriptBridge.get_interface("window").hud(JSON.stringify(info))
 func command(args):
 	var cmd=str(args[0])
@@ -1458,6 +1483,7 @@ func ecology():
 			flush_sim()
 			dirty=true
 	var result=evaluate_ecology(1.,boost_rate if boost>0 and slot==boost_slot else 1.)
+	register_visitors(jar,Visitors.advance(jar,1.,Time.get_unix_time_from_system()),false)
 	if int(jar.age)%30==0:
 		var babies=Wild.breed(jar,sim)
 		for baby in babies:
@@ -1492,7 +1518,7 @@ func clear_wildlife():
 func sync_wildlife():
 	Eco.ensure(jar)
 	var present={}
-	for item in jar.items:
+	for item in jar.items+Visitors.actor_items(jar):
 		if item[0] not in ANIMALS or item[3].health<=0:continue
 		var d:Dictionary=item[3]
 		if not d.has("uid"):

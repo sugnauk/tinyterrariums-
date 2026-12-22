@@ -49,3 +49,7 @@ Empty first jar, slower growth, 46 selectable models and revamped glass/wooden l
 - Harvest and select exact genetic seed stock; trait-aware inspection, journal, ecology, size and tint.
 - Select eligible adult fish for breeding and retain offspring genotypes.
 - Added genetics regression, seed source and rare journal smoke checks.
+
+### Habitat discovery milestone
+- Original visitors attracted by healthy, sustained habitats, including five distinct conditions. Visitors are separate animated actors, not inventory or contract resources.
+- Journal records arrivals, cooldown and time-qualified progress; offline check-in reports actual blooms, earnings and visits. Added regression and browser visitor verification.

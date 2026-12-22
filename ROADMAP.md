@@ -17,3 +17,5 @@
 12: first substantial expansion (109 placeable types). Catalogue remains extensible; full long-term targets require further production.
 
 13: first heritage/rare-discovery milestone with genetics, seed bank, selective fish breeding, rarity, inspect and journal. Detailed trait-specific art, long lineage pedigrees and further rarity tiers are not complete.
+
+Competitive research follow-up: see COMPETITIVE_RESEARCH.md. First implemented improvement: habitat-driven transient wildlife encounters and offline activity digest. Next: richer visual growth, selective parent pairing, collectible specimen photography, supplier rotation and meaningful room upgrades, then ambient/photo and mobile optimization.

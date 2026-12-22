@@ -104,7 +104,16 @@ em{font:600 2.62cqw system-ui;background:#436462;color:#fff4cd;padding:.22cqw .8
 #healthPanel{max-height:84dvh;overflow:auto}
 #healthPanel h2,#journal h2{font-size:6cqw}
 #journal{max-height:84dvh;overflow:auto}#journal .row{padding:0}
-#journalList{display:grid;gap:1.2cqw}
+#journalList,#visitorList{display:grid;gap:1.2cqw}
+#visitorList .journal-entry{align-items:flex-start}
+#visitorList .journal-entry .thumb{flex-shrink:0}
+#visitorList .visitor-meta{flex:1;min-width:0}
+#visitorList details{color:#b9d3cc;font-size:3.1cqw}
+#visitorList .visitor-track{height:4px;background:#0c2428;border-radius:9px;margin-top:1.3cqw;overflow:hidden}
+#visitorList .visitor-track i{display:block;height:100%;background:#a7c88b}
+#visitorActive,#returnBrief{padding:2.4cqw;border-radius:2cqw;background:#314b3b;color:#e4f0cd;font-size:3.4cqw;line-height:1.5;margin:.8cqw 0 2cqw}
+#journal h3{font-size:4.2cqw;color:#f4d7a1;margin:3cqw 0 1.2cqw}
+
 #list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5cqw 1.5cqw;padding:1.5cqw 0 3cqw}
 #list button{background:linear-gradient(#1a353b,#182a2a);border:1px solid #b29a6644;border-radius:2cqw 2cqw 0 0;border-bottom:4px solid #af7950;display:grid;justify-items:center;align-content:start;gap:1cqw;padding:1.5cqw 1cqw 2cqw;text-align:center}
 #list button b{font-size:3.1cqw;overflow-wrap:anywhere}
@@ -173,8 +182,8 @@ em{font:600 2.62cqw system-ui;background:#436462;color:#fff4cd;padding:.22cqw .8
 <div id="money"><i class="coin"></i><span id="gold">30</span></div><button class="round" id="shelf" aria-label="Jar shelf"></button></header>
 <div class="row"><button id="vitals" aria-label="Habitat health"></button><button class="round" id="camera" aria-label="Camera angle"></button><button class="round" id="sky" aria-label="Change weather"></button><button class="round" id="audio" aria-label="Toggle sound"></button><button class="round" id="watch" aria-label="Ambient mode"></button></div>
 <div id="package" hidden><i id="bag">✳</i><div id="packinfo"><b id="packname"></b><span id="quantity"></span><button id="seedSource" hidden aria-label="Choose seed source"></button></div><button id="opener">Open</button><div id="flow" hidden><button aria-label="Fine flow" onclick="send('Flow1')">I</button><button aria-label="Regular flow" onclick="send('Flow2')">II</button><button aria-label="Wide flow" onclick="send('Flow3')">III</button></div></div><div id="buildPanel" hidden><b id="buildTitle"></b><small id="buildReason"></small><div><button id="rotateBuild">Rotate</button><button id="lowerBuild">Lower</button><button id="cancelBuild">Cancel</button></div></div><div id="diagnosis" hidden><b id="diagnosisTitle"></b><small id="diagnosisDetail"></small><button id="diagnosisMore" aria-label="Inspect details">›</button></div><div id="stats" hidden></div><div id="progress" hidden></div><footer><div id="hint"></div><div id="tabs"></div><nav id="tools"></nav></footer></div>
-<dialog id="picker"><div class="row"><h2>Collection</h2><button aria-label="Close" onclick="$('picker').close()">✕</button></div><input id="collectionSearch" type="search" placeholder="Find a miniature…" aria-label="Search collection"><div id="categories"></div><div id="grid"></div></dialog><dialog id="panel"><div class="row"><h2>Your shelf</h2><button onclick="panel.close()">✕</button></div><p>Exhibit healthy miniature worlds on your windowsill. Each earns coins while you work elsewhere or are away.</p><div id="list"></div><div class="row"><button id="nameJar">Name jar</button><button id="exhibitJar">Exhibit ›</button><button id="sellJar">Sell</button></div><div class="row"><button id="clear">Empty this jar</button><button id="journalOpen">Field journal ›</button></div><div class="row workshop-actions"><button id="shopOpen">Shop</button><button id="commissionsOpen">Commissions</button><button id="archiveOpen">Archive</button><button id="expandShelf">Expand</button></div><div class="row save-actions"><button id="exportsave">Export backup</button><button id="restoreSave">Restore backup</button><input id="backupfile" type="file" accept=".json,application/json" hidden></div><p id="telemetry"></p><small id="version">Living lineages · __BUILD__</small></dialog>
-<dialog id="climatePanel"><div class="row"><h2>Incubator</h2><button aria-label="Close incubator" onclick="$('climatePanel').close()">✕</button></div><p id="climateStatus"></p><div id="climateProfiles"></div><div class="control"><span>Temperature target</span><button aria-label="Cooler" onclick="send('Climate heat',-2)">−</button><b id="climateTemp"></b><button aria-label="Warmer" onclick="send('Climate heat',2)">+</button></div><div class="control"><span>Humidity target</span><button aria-label="Drier" onclick="send('Climate humidity',-10)">−</button><b id="climateHumid"></b><button aria-label="More humid" onclick="send('Climate humidity',10)">+</button></div><div class="control"><span>Weather</span><div id="climateWeather" class="segmented"></div></div><div class="control"><span>Light cycle</span><div id="climateCycle" class="segmented"></div></div><p>Water freezes below 0°C and melts when warmed. Snow settles as real material; cold-tolerant plants grow slowly in winter.</p></dialog><dialog id="shop"><div class="row"><h2>Garden shop</h2><button aria-label="Close shop" onclick="$('shop').close()">✕</button></div><p id="shopCoins"></p><div id="shopCategories"></div><div id="shopItems"></div></dialog><dialog id="commissions"><div class="row"><h2>Commissions</h2><button aria-label="Close commissions" onclick="$('commissions').close()">✕</button></div><p id="reputation"></p><div id="contractList"></div></dialog><dialog id="archivePanel"><div class="row"><h2>Sold collection</h2><button aria-label="Close archive" onclick="$('archivePanel').close()">✕</button></div><div id="archiveList"></div></dialog><dialog id="exhibitPanel"><div class="row"><h2>Windowsill</h2><button aria-label="Close exhibit" onclick="$('exhibitPanel').close()">✕</button></div><label for="jarName">Terrarium name</label><input id="jarName" maxlength="28" placeholder="Name your terrarium"><div id="goalsList"></div><p id="exhibitInfo"></p><button id="renameConfirm">Save name</button><button id="exhibitConfirm">Place on windowsill</button></dialog><dialog id="journal"><div class="row"><h2>Field journal</h2><button aria-label="Close journal" onclick="$('journal').close()">✕</button></div><p>Discover species by raising them in your terrariums.</p><div id="journalList"></div></dialog><dialog id="healthPanel"><div class="row"><h2 id="ecoTitle">Habitat</h2><button aria-label="Close health" onclick="$('healthPanel').close()">✕</button></div><p id="ecoSubtitle"></p><p id="geneDetails" hidden></p><canvas id="rootSketch" width="160" height="40" hidden></canvas><div id="ecoBars"></div><p id="ecoIssue"></p><button onclick="$('healthPanel').close();active='Care';send('Inspect');render()">Inspect a plant or patch of soil →</button></dialog><div id="load">Tiny Terrariums<progress id="bar"></progress><span id="error"></span></div></main>
+<dialog id="picker"><div class="row"><h2>Collection</h2><button aria-label="Close" onclick="$('picker').close()">✕</button></div><input id="collectionSearch" type="search" placeholder="Find a miniature…" aria-label="Search collection"><div id="categories"></div><div id="grid"></div></dialog><dialog id="panel"><div class="row"><h2>Your shelf</h2><button onclick="panel.close()">✕</button></div><p>Exhibit healthy miniature worlds on your windowsill. Each earns coins while you work elsewhere or are away.</p><div id="list"></div><div class="row"><button id="nameJar">Name jar</button><button id="exhibitJar">Exhibit ›</button><button id="sellJar">Sell</button></div><div class="row"><button id="clear">Empty this jar</button><button id="journalOpen">Field journal ›</button></div><div class="row workshop-actions"><button id="shopOpen">Shop</button><button id="commissionsOpen">Commissions</button><button id="archiveOpen">Archive</button><button id="expandShelf">Expand</button></div><div class="row save-actions"><button id="exportsave">Export backup</button><button id="restoreSave">Restore backup</button><input id="backupfile" type="file" accept=".json,application/json" hidden></div><p id="telemetry"></p><small id="version">Living garden · __BUILD__</small></dialog>
+<dialog id="climatePanel"><div class="row"><h2>Incubator</h2><button aria-label="Close incubator" onclick="$('climatePanel').close()">✕</button></div><p id="climateStatus"></p><div id="climateProfiles"></div><div class="control"><span>Temperature target</span><button aria-label="Cooler" onclick="send('Climate heat',-2)">−</button><b id="climateTemp"></b><button aria-label="Warmer" onclick="send('Climate heat',2)">+</button></div><div class="control"><span>Humidity target</span><button aria-label="Drier" onclick="send('Climate humidity',-10)">−</button><b id="climateHumid"></b><button aria-label="More humid" onclick="send('Climate humidity',10)">+</button></div><div class="control"><span>Weather</span><div id="climateWeather" class="segmented"></div></div><div class="control"><span>Light cycle</span><div id="climateCycle" class="segmented"></div></div><p>Water freezes below 0°C and melts when warmed. Snow settles as real material; cold-tolerant plants grow slowly in winter.</p></dialog><dialog id="shop"><div class="row"><h2>Garden shop</h2><button aria-label="Close shop" onclick="$('shop').close()">✕</button></div><p id="shopCoins"></p><div id="shopCategories"></div><div id="shopItems"></div></dialog><dialog id="commissions"><div class="row"><h2>Commissions</h2><button aria-label="Close commissions" onclick="$('commissions').close()">✕</button></div><p id="reputation"></p><div id="contractList"></div></dialog><dialog id="archivePanel"><div class="row"><h2>Sold collection</h2><button aria-label="Close archive" onclick="$('archivePanel').close()">✕</button></div><div id="archiveList"></div></dialog><dialog id="exhibitPanel"><div class="row"><h2>Windowsill</h2><button aria-label="Close exhibit" onclick="$('exhibitPanel').close()">✕</button></div><label for="jarName">Terrarium name</label><input id="jarName" maxlength="28" placeholder="Name your terrarium"><div id="goalsList"></div><p id="exhibitInfo"></p><button id="renameConfirm">Save name</button><button id="exhibitConfirm">Place on windowsill</button></dialog><dialog id="journal"><div class="row"><h2>Field journal</h2><button aria-label="Close journal" onclick="$('journal').close()">✕</button></div><p>Record your grown specimens and observe wildlife attracted by your habitat.</p><p id="returnBrief" hidden></p><h3>Habitat visitors</h3><p id="visitorActive" hidden></p><div id="visitorList"></div><h3>Specimens discovered</h3><div id="journalList"></div></dialog><dialog id="healthPanel"><div class="row"><h2 id="ecoTitle">Habitat</h2><button aria-label="Close health" onclick="$('healthPanel').close()">✕</button></div><p id="ecoSubtitle"></p><p id="geneDetails" hidden></p><canvas id="rootSketch" width="160" height="40" hidden></canvas><div id="ecoBars"></div><p id="ecoIssue"></p><button onclick="$('healthPanel').close();active='Care';send('Inspect');render()">Inspect a plant or patch of soil →</button></dialog><div id="load">Tiny Terrariums<progress id="bar"></progress><span id="error"></span></div></main>
 <script src="$GODOT_URL"></script><script>
 const $=id=>document.getElementById(id),paths={
 View:'M3 12Q12 0 21 12Q12 24 3 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
@@ -210,7 +219,7 @@ let tier=0,legacy=false,goals={},jarName='First Bloom',exhibited=false,costs=[0,
 let catalogNames=[],catalogTiers={}
 const required=n=>catalogTiers[n]??(n==='Incubator'?4:n==='Select breeder'?2:starter.includes(n)?0:pond.includes(n)?1:stream.includes(n)?2:(tabs.Homes.includes(n)||tabs.Decor?.includes(n))?3:0)
 const available=n=>legacy||required(n)<=tier
-let climate={},climateNames=[],climateState="",build={},discoveries={},stock={},pricebook={},contracts=[],contract={},fulfilled=[],rep=0,archiveCount=0,salePrice=0,vacant=false,shopCategory='Plants',shopState='',contractState='';let metrics='',selectedMaterial=0,opened=false,flow=2,bagSupply=[],env={},inspect={},species={},seedPacket=false
+let visitorData={},returnData={},visitorSignature="";let climate={},climateNames=[],climateState="",build={},discoveries={},stock={},pricebook={},contracts=[],contract={},fulfilled=[],rep=0,archiveCount=0,salePrice=0,vacant=false,shopCategory='Plants',shopState='',contractState='';let metrics='',selectedMaterial=0,opened=false,flow=2,bagSupply=[],env={},inspect={},species={},seedPacket=false
 function send(...s){if(window.garden)window.garden(...s)}
 function thumb(n){
  const ix=catalogNames.indexOf(n)
@@ -300,9 +309,10 @@ function render(){
  $('tools').scrollLeft=keepScroll
 }
 window.hud=s=>{
-let [i,g,h,w,m,msg,a,data,sky,pr,tutorial,st,u,bt,done,view,sup,mat,isOpen,rate,units,act,physics,mesh,fps,springs,newEnv,inspection,isSeed,seedOpened,newSpecies,newDiscoveries,newTier,newLegacy,newGoals,newName,newExhibited,newCosts,newHourly,newStock,newContracts,newContract,newFulfilled,newRep,newArchiveCount,newSalePrice,newVacant,newPricebook,newBuild,newClimate,newClimateNames,newTabs,newCatalogNames,newTiers,seedInfo]=JSON.parse(s)
+let [i,g,h,w,m,msg,a,data,sky,pr,tutorial,st,u,bt,done,view,sup,mat,isOpen,rate,units,act,physics,mesh,fps,springs,newEnv,inspection,isSeed,seedOpened,newSpecies,newDiscoveries,newTier,newLegacy,newGoals,newName,newExhibited,newCosts,newHourly,newStock,newContracts,newContract,newFulfilled,newRep,newArchiveCount,newSalePrice,newVacant,newPricebook,newBuild,newClimate,newClimateNames,newTabs,newCatalogNames,newTiers,seedInfo,newVisitors,newReturn]=JSON.parse(s)
 if(newTabs)for(const cat in newTabs)tabs[cat]=newTabs[cat];catalogNames=newCatalogNames||[];catalogTiers=newTiers||{}
 tutorialActive=tutorial;if(current!==i||active==='Start'&&!tutorial)active=tutorial?'Start':'Terrain'
+visitorData=newVisitors||{};returnData=newReturn||{};if($('journal').open&&visitorSignature!==JSON.stringify([visitorData,returnData]))renderVisitors();
 current=i;coins=g;shelfData=data;step=st;used=u;boost=bt;completed=done;tool=m;progress=pr
 $('load').hidden=true;$('ui').hidden=a;$('title').textContent=newName||names[i]||'Terrarium';$('gold').textContent=g
 $('vitals').textContent='♥ '+h+'%   ·   Moisture '+w+'%'
@@ -333,6 +343,7 @@ Array.from($('flow').children).forEach((b,i)=>b.classList.toggle('on',rate===i+1
 metrics=fps+' FPS · '+units.toLocaleString()+' occupied cells · '+act.toLocaleString()+' awake<br>Physics '+(physics/1000).toFixed(2)+' ms · Mesh '+(mesh/1000).toFixed(2)+' ms · '+springs+' springs'
 $('telemetry').innerHTML=metrics
 let hint=m==='View'?'Drag to orbit  ·  Tap the camera to change angle':groups.Terrain.includes(m)?'Hold on the ground to '+(m==='Dig'?'dig':'pour '+m.toLowerCase()):'Tap to place '+m+'  ·  '+habitat(m)
+if(visitorData.active&&m==='View'&&exhibited)hint=visitorData.active+' is visiting · Field journal';
 if(active==='Start')hint=goals.next?goals.next+(goals.next==='Grow a mature plant'&&!used?' · Try Nature’s Touch':''):'Ready for the windowsill · Tap Exhibit'
 if(active!=='Start'&&!exhibited&&tool==='View'&&current>0)hint=goals.next||'Ready to exhibit from your shelf'
 if(isSeed)hint=(stock[m]||0)+' seeds · '+(seedOpened?'Tap suitable ground to sow':'Open the seed packet to sow');
@@ -448,8 +459,40 @@ window.receiveArchive=s=>{
  }
 }
 $('archiveOpen').onclick=()=>{$('panel').close();$('archivePanel').showModal();send('Archive')}
+function durationLabel(seconds){
+ const minutes=Math.ceil(Math.max(0,seconds)/60)
+ if(minutes<60)return minutes+' min'
+ const h=Math.floor(minutes/60),m=minutes%60
+ return h+' h'+(m?' '+m+' min':'')
+}
+function renderVisitors(){
+ visitorSignature=JSON.stringify([visitorData,returnData])
+ const list=$('visitorList');list.replaceChildren()
+ $('visitorActive').hidden=!visitorData.active
+ $('visitorActive').textContent=visitorData.active?'Currently visiting: '+visitorData.active+' · about '+durationLabel(visitorData.remaining)+' left':''
+ const report=returnData||{}
+ const news=[]
+ if(report.blooms)news.push(report.blooms+' new bloom'+(report.blooms===1?'':'s'))
+ if(report.earned)news.push(report.earned+' exhibition coins')
+ if(report.visits?.length)news.push('Visitors: '+report.visits.join(', '))
+ $('returnBrief').hidden=!news.length
+ $('returnBrief').textContent=news.length?'Recent changes over '+durationLabel(report.elapsed)+': '+news.join(' · '):''
+ if(!visitorData.exhibited){
+  const p=document.createElement('p');p.textContent='Exhibit this terrarium to attract visitors. They will not consume stock or harm your residents.';list.append(p)
+ }
+ for(const v of visitorData.rows||[]){
+  const row=document.createElement('div');row.className='journal-entry';row.innerHTML=thumb(v.name)
+  const meta=document.createElement('div');meta.className='visitor-meta'
+  const name=document.createElement('b'),details=document.createElement('small'),status=document.createElement('small')
+  name.textContent=v.name+' visitor'
+  details.textContent=v.rank+' · '+v.hint+' · '+durationLabel(v.seconds)
+  status.textContent=v.seen?(v.seen+' sighting'+(v.seen===1?'':'s')+(v.offline?' · Last seen while away':'')+(v.rest>0?' · Returns after '+durationLabel(v.rest):'')):(v.eligible?'Habitat ready · '+durationLabel(Math.max(0,v.seconds-v.progress))+' remaining':'Not yet attracted')
+  const line=document.createElement('div');line.className='visitor-track';const bar=document.createElement('i');bar.style.width=Math.min(100,100*v.progress/v.seconds)+'%';line.append(bar)
+  meta.append(name,details,status,line);row.append(meta);list.append(row)
+ }
+}
 $('journalOpen').onclick=()=>{
- $('panel').close();$('journalList').replaceChildren()
+ $('panel').close();$('journalList').replaceChildren();renderVisitors()
  const entries=Object.entries(discoveries)
  if(!entries.length){const p=document.createElement('p');p.textContent='Your journal is empty. Grow a flower or introduce wildlife.';$('journalList').append(p)}
  for(const [name,d] of entries){
@@ -457,7 +500,7 @@ $('journalOpen').onclick=()=>{
   const base=d.species||name.replace(' offspring','')
   row.innerHTML=thumb(base)
   const info=document.createElement('div'),title=document.createElement('b'),date=document.createElement('small')
-  title.textContent=name;date.textContent=(d.rarity?d.rarity+' · Gen '+d.gene.generation+' · ':'')+d.kind+' · '+new Date(d.found*1000).toLocaleDateString()
+  title.textContent=name;date.textContent=(d.rarity?d.rarity+' · Gen '+d.gene.generation+' · ':'')+d.kind+' · '+new Date(d.found*1000).toLocaleDateString()+(d.habitat?' · '+d.sightings+' habitat sighting'+(d.sightings===1?'':'s'):'')
   info.append(title,date);row.append(info);$('journalList').append(row)
  }
  $('journal').showModal()

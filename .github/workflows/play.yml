@@ -38,6 +38,7 @@ jobs:
           XDG_DATA_HOME="$(mktemp -d)" godot --headless --script tests/climate.gd
           XDG_DATA_HOME="$(mktemp -d)" godot --headless --script tests/catalogue.gd
           XDG_DATA_HOME="$(mktemp -d)" godot --headless --script tests/genetics.gd
+          XDG_DATA_HOME="$(mktemp -d)" godot --headless --script tests/visitors.gd
           godot --headless --export-release Web build/index.html
           test -s build/index.wasm
           cp catalog.png new_catalog.png build/
@@ -65,6 +66,7 @@ jobs:
             architecture.png
             incubator.png
             collection.png
+            visitors.png
             failure.png
       - uses: actions/upload-artifact@v4
         with:

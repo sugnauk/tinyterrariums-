@@ -32,3 +32,8 @@
 - Select fish for breeding; chosen mature healthy compatible parents must remain in the same connected pond. Offspring receive inherited traits with bounded mutation.
 - Visual colour variants, size and ecological effects are applied to actual specimens; rarity and generation are visible in inspection and variant discoveries are kept in the journal.
 - All ten native test suites pass. Genetics regression covers inheritance, mutation, seed selection, undo, save, tint, discoveries and selected breeding.
+
+## Habitat discovery research follow-up
+- Benchmarked 15 garden/idle/collection games using official developer/store descriptions. Working title has unrelated games using the same name; do not rename without a title decision.
+- Five habitat visitor rules and actual temporary animated models, persisted sighting/cooldown and recent offline changes; ordinary live residents and economy remain independent.
+- All eleven headless suites passed locally. Browser fixture verifies the visitor appears in the journal and save, does not enter purchased/resident inventory.
